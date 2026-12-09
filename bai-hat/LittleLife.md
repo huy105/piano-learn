@@ -119,15 +119,16 @@ Lưu ý khi chơi:
 3. Từ F4 chơi liền 4 nốt **F4 → A4 → C5 → F5** bằng ngón **1 → 2 → 3 → 5**. Đây là hợp âm F rải lên, chơi đều và mượt trong một dấu luyến. Nốt cuối (F5) lại là nốt đầu của ô, ngón 5.
 4. Đếm thành tiếng: "**1** – 2 và 3 và".
 
-**Ô 6** (giống ô 5 nhưng thấp hơn một bậc, hợp âm C/E)
+**Ô 6** (cùng dáng với ô 5 nhưng thấp hơn một bậc, rải hợp âm Am trên bass E)
 
 | Đếm | **1** | **2** | **&** | **3** | **&** |
 |---|---|---|---|---|---|
-| Nốt | E5 | E4 | G4 | C5 | E5 |
+| Nốt | E5 | E4 | A4 | C5 | E5 |
 | Ngón | 5 | 1 | 2 | 3 | 5 |
 
-- Ngón tay giống hệt ô 5; cả bàn tay dịch xuống một phím trắng (ngón cái trên E4, ngón út trên E5).
-- Ô này không có phím đen, nên khá dễ sau khi đã thuộc ô 5.
+- Ngón tay giống hệt ô 5 (1 – 2 – 3 – 5); cả bàn tay dịch xuống một phím trắng (ngón cái trên E4, ngón út trên E5).
+- Khác ô 5 ở nốt thứ hai: **A4** (không phải G4), nên quãng E4 → A4 rộng hơn một chút, ngón 2 vươn nhẹ.
+- Ô này không có phím đen.
 
 **Ô 7** (nốt trắng chấm dôi)
 - Đánh **E5** bằng ngón 5 và **giữ phím trọn 3 phách**, đếm "1 – 2 – 3".
@@ -145,7 +146,7 @@ Lưu ý khi chơi:
 | Ô | Phách 1 | Phách 2 | Phách 3 |
 |---|---|---|---|
 | **5** | LH: F (5) · RH: F5 (5) | LH: A+C · RH: F4, A4 | LH: A+C · RH: C5, F5 |
-| **6** | LH: E (5) · RH: E5 (5) | LH: G+C · RH: E4, G4 | LH: G+C · RH: C5, E5 |
+| **6** | LH: E (5) · RH: E5 (5) | LH: G+C · RH: E4, A4 | LH: G+C · RH: C5, E5 |
 | **7** | LH: D (5) · RH: E5 (5, giữ 3 phách) | LH: F+A · RH: (giữ) | LH: F+A · RH: (giữ) |
 
 Mẹo: ở phách 1 hai tay đánh **cùng lúc** (bass + nốt giai điệu), sau đó tay phải chạy móc đơn **trên nền** hai quãng đôi của tay trái.
