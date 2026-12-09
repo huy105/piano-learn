@@ -96,18 +96,50 @@ Lưu ý khi chơi:
 
 ### 7.2. Tay phải (ô 5–7) – khuông Sol
 
-Ô 1–4: **nghỉ cả ô** (dấu lặng tròn), đếm 1-2-3 trong đầu. Đặt sẵn tay ở vị trí **ngón 1 trên A4** để vào ô 5.
+**Ô 1–4:** nghỉ cả ô (dấu lặng tròn), đếm 1-2-3 trong đầu. Không đánh gì nhưng **không được bỏ qua**.
 
-| Ô | Phách 1 | Phách 2 – 3 (4 nốt móc đơn, có luyến) | Ngón tay |
-|---|---|---|---|
-| **5** | **F5** (nốt đen) – ngón 5 | **A4 – C5 – D5 – E5** | 5 → **1 – 2 – 3 – 4** |
-| **6** | **E5** (nốt đen) – ngón 4 | **G4 – B♭4 – C5 – D5** | 4 → **1 – 2 – 3 – 4** |
-| **7** | **E5** (nốt trắng chấm dôi, giữ đủ 3 phách) – ngón 5 | – | 5 |
+**Kiến thức cần biết trước**
+- **Nốt đen** = 1 phách. **Nốt móc đơn** = nửa phách (2 móc đơn = 1 phách). **Nốt trắng chấm dôi** = 3 phách (cả ô).
+- **Dấu luyến** (đường cong trên nhóm nốt): chơi **liền hơi**, nốt trước vừa tắt thì nốt sau vang lên, không đứt quãng.
+- **B♭** là phím **đen** bên trái phím B (hóa biểu có 1 giáng nên mọi nốt B đều là B♭).
+- **Ngón tay:** 1 = cái, 2 = trỏ, 3 = giữa, 4 = áp út, 5 = út.
 
-Cách chơi từng ô:
-1. **Ô 5:** đánh F5 bằng ngón 5 (to hơn nhẹ, *mf*), rồi **hạ tay xuống** để ngón 1 chạm A4 và chơi 4 móc đơn đi lên **A–C–D–E** liền hơi trong một dấu luyến. Nhịp đếm: "**1** – 2 & 3 &".
-2. **Ô 6:** giống ô 5 nhưng **thấp hơn một bậc** (sequence). Chú ý **B♭4 là phím đen** (ngón 2), đừng quên hóa biểu.
-3. **Ô 7:** đánh E5 bằng ngón 5 rồi **giữ phím trọn 3 phách** (đếm 1 – 2 – 3), tay trái vẫn tiếp tục đệm bass D + quãng đôi F–A.
+**Vị trí đặt tay trước khi vào ô 5:** ngón cái (1) đặt trên **A4**; ngón 2, 3, 4 nằm trên C5, D5, E5; ngón 5 duỗi nhẹ lên **F5** để đánh nốt đầu tiên.
+
+**Ô 5** (nốt đen + 4 nốt móc đơn có luyến)
+
+| Đếm | **1** | **2** | **&** | **3** | **&** |
+|---|---|---|---|---|---|
+| Nốt | F5 | A4 | C5 | D5 | E5 |
+| Ngón | 5 | 1 | 2 | 3 | 4 |
+| Dài | 1 phách | nửa | nửa | nửa | nửa |
+
+1. Đánh F5 bằng ngón 5 (*mf*), đồng thời tay trái đánh bass F.
+2. Giữ F5 đủ 1 phách, rồi **nhảy xuống A4** bằng ngón 1. Đây là chỗ khó nhất với người mới (tay nhảy một quãng xa), nên tập riêng bước nhảy này.
+3. Từ A4 chơi liền 4 nốt đi lên **A → C → D → E** bằng ngón **1 → 2 → 3 → 4**, đều và mượt trong một dấu luyến.
+4. Đếm thành tiếng: "**1** – 2 và 3 và".
+
+**Ô 6** (giống ô 5 nhưng thấp hơn một bậc)
+
+| Đếm | **1** | **2** | **&** | **3** | **&** |
+|---|---|---|---|---|---|
+| Nốt | E5 | G4 | B♭4 | C5 | D5 |
+| Ngón | 4 | 1 | 2 | 3 | 4 |
+
+- Ngón tay giống hệt ô 5, chỉ khác mọi nốt hạ một bậc.
+- **B♭4 là phím đen**: ngón 2 nằm trên phím đen, đặt ngón hơi sâu vào giữa các phím.
+- Nốt đầu ô (E5) dùng **ngón 4**, ngón này yếu nên cần tập kỹ.
+
+**Ô 7** (nốt trắng chấm dôi)
+- Đánh **E5** bằng ngón 5 và **giữ phím trọn 3 phách**, đếm "1 – 2 – 3".
+- Tay trái vẫn đệm bass D + quãng đôi F–A trong lúc tay phải giữ nốt. Không nhả phím sớm vì đây là nốt kết câu.
+
+**Cách tập cho người mới**
+1. Tập từng nốt thật chậm, chưa cần đúng nhịp, đọc tên nốt và ngón: "F-năm, A-một, C-hai…".
+2. Tập riêng 4 móc đơn A → C → D → E (ngón 1-2-3-4).
+3. Tập riêng bước nhảy từ F5 xuống A4.
+4. Ghép trọn ô 5 với metronome rất chậm (50–60 BPM), rồi làm tương tự ô 6, ô 7.
+5. Cuối cùng mới ghép với tay trái.
 
 ### 7.3. Ghép hai tay (ô 5–7)
 
