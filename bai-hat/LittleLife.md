@@ -69,3 +69,52 @@ Mỗi ô nhịp lặp lại cùng một mẫu (kiểu đệm valse):
 - **Vạch đôi** → **ô 5**: giai điệu vào, đổi sang *mf*.
 - Tay trái: **bass (phách 1) + quãng đôi (phách 2, 3)**, bass đi xuống F → E → D.
 - Tay phải: nốt đen + **nhóm móc đơn có luyến**, lặp lại hạ bậc, ô 7 kết bằng **nốt trắng chấm dôi**.
+
+## 7. Chi tiết từng tay, từng nốt (ô 1–7)
+
+> ⚠️ Cao độ và ngón tay dưới đây là **ước đoán từ ảnh độ phân giải thấp**, bạn đối chiếu lại với bản gốc. Ký hiệu ngón: **1 = cái, 2 = trỏ, 3 = giữa, 4 = áp út, 5 = út**. Mọi nốt B đều là **B♭**.
+
+### 7.1. Tay trái (ô 1–7) – khuông Fa
+
+Tư thế: đặt **ngón 5 ở nốt bass**, **ngón 3 + ngón 1 ở quãng đôi** phía trên. Cả bàn tay gần như giữ nguyên vị trí, chỉ trượt xuống từng bậc theo bass.
+
+| Ô | Phách 1 (bass, ngón 5) | Phách 2 (quãng đôi) | Phách 3 (quãng đôi) | Hòa âm |
+|---|---|---|---|---|
+| **1** | **F** – ngón 5 | **A + C** – ngón 3 + 1 | **A + C** – ngón 3 + 1 | F |
+| **2** | **E** – ngón 5 | **G + C** – ngón 3 + 1 | **G + C** – ngón 3 + 1 | C/E |
+| **3** | **D** – ngón 5 | **F + A** – ngón 3 + 1 | **F + A** – ngón 3 + 1 | Dm |
+| **4** | **E** – ngón 5 | **G + C** – ngón 3 + 1 | **G + C** – ngón 3 + 1 | C/E |
+| **5** | **F** – ngón 5 | **A + C** – ngón 3 + 1 | **A + C** – ngón 3 + 1 | F |
+| **6** | **E** – ngón 5 | **G + C** – ngón 3 + 1 | **G + C** – ngón 3 + 1 | C/E |
+| **7** | **D** – ngón 5 | **F + A** – ngón 3 + 1 | **F + A** – ngón 3 + 1 | Dm |
+
+Lưu ý khi chơi:
+- Phách 1: nhấn nốt bass (ngón 5) **chắc, hơi to**, đồng thời đạp pedal.
+- Phách 2 và 3: **thả lỏng cổ tay**, đánh hai nốt cùng lúc, nhẹ hơn bass; không nhấc tay quá cao.
+- Bass đi **F → E → D → E → F → E → D**: cổ tay dịch xuống từng bậc, ngón 5 luôn nằm trên nốt bass.
+- Ô 1–4 tay trái chơi một mình, tay phải để nghỉ, vẫn đếm **1-2-3**.
+
+### 7.2. Tay phải (ô 5–7) – khuông Sol
+
+Ô 1–4: **nghỉ cả ô** (dấu lặng tròn), đếm 1-2-3 trong đầu. Đặt sẵn tay ở vị trí **ngón 1 trên A4** để vào ô 5.
+
+| Ô | Phách 1 | Phách 2 – 3 (4 nốt móc đơn, có luyến) | Ngón tay |
+|---|---|---|---|
+| **5** | **F5** (nốt đen) – ngón 5 | **A4 – C5 – D5 – E5** | 5 → **1 – 2 – 3 – 4** |
+| **6** | **E5** (nốt đen) – ngón 4 | **G4 – B♭4 – C5 – D5** | 4 → **1 – 2 – 3 – 4** |
+| **7** | **E5** (nốt trắng chấm dôi, giữ đủ 3 phách) – ngón 5 | – | 5 |
+
+Cách chơi từng ô:
+1. **Ô 5:** đánh F5 bằng ngón 5 (to hơn nhẹ, *mf*), rồi **hạ tay xuống** để ngón 1 chạm A4 và chơi 4 móc đơn đi lên **A–C–D–E** liền hơi trong một dấu luyến. Nhịp đếm: "**1** – 2 & 3 &".
+2. **Ô 6:** giống ô 5 nhưng **thấp hơn một bậc** (sequence). Chú ý **B♭4 là phím đen** (ngón 2), đừng quên hóa biểu.
+3. **Ô 7:** đánh E5 bằng ngón 5 rồi **giữ phím trọn 3 phách** (đếm 1 – 2 – 3), tay trái vẫn tiếp tục đệm bass D + quãng đôi F–A.
+
+### 7.3. Ghép hai tay (ô 5–7)
+
+| Ô | Phách 1 | Phách 2 | Phách 3 |
+|---|---|---|---|
+| **5** | LH: F (5) · RH: F5 (5) | LH: A+C · RH: A4, C5 | LH: A+C · RH: D5, E5 |
+| **6** | LH: E (5) · RH: E5 (4) | LH: G+C · RH: G4, B♭4 | LH: G+C · RH: C5, D5 |
+| **7** | LH: D (5) · RH: E5 (5, giữ 3 phách) | LH: F+A · RH: (giữ) | LH: F+A · RH: (giữ) |
+
+Mẹo: ở phách 1 hai tay đánh **cùng lúc** (bass + nốt giai điệu), sau đó tay phải chạy móc đơn **trên nền** hai quãng đôi của tay trái.
