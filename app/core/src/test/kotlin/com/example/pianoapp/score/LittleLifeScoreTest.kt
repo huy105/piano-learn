@@ -30,7 +30,10 @@ class LittleLifeScoreTest {
         val lh = s.notes.filter { it.hand == Hand.LEFT }
         assertEquals(35, lh.size)
         val bass = lh.filter { it.startBeat % 3.0 == 0.0 }.map { it.pitch }
-        assertEquals(listOf(41, 40, 38, 40, 41, 40, 38), bass) // F2 E2 D2 E2 F2 E2 D2
+        assertEquals(listOf(53, 52, 50, 52, 53, 52, 50), bass) // F3 E3 D3 E3 F3 E3 D3 (như ảnh gốc)
+        // Quãng đôi phách 2 và 3 luôn là A3 + C4 (dòng kẻ trên cùng + dòng kẻ phụ)
+        val doubleStops = lh.filter { it.startBeat % 3.0 != 0.0 }.map { it.pitch }.toSet()
+        assertEquals(setOf(57, 60), doubleStops)
 
         // Tay phải: nghỉ ô 1-4, ô 5-6 = 5 nốt, ô 7 = 1 nốt trắng chấm dôi
         val rh = s.notes.filter { it.hand == Hand.RIGHT }
