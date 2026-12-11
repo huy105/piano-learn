@@ -55,11 +55,22 @@
     return null;
   }
 
+  // Màu gốc của từng phần tử SVG, để bỏ màu thì trả về đúng như cũ.
+  // Không được xoá thuộc tính: thân nốt (stem) là path chỉ có "stroke", xoá stroke thì thân nốt biến mất.
+  const originalPaint = new WeakMap();
+
   function paint(el, color) {
     if (!el) return;
     el.querySelectorAll("path, ellipse, rect").forEach(p => {
-      if (color) { p.setAttribute("fill", color); p.setAttribute("stroke", color); }
-      else { p.removeAttribute("fill"); p.removeAttribute("stroke"); }
+      if (!originalPaint.has(p)) originalPaint.set(p, { fill: p.getAttribute("fill"), stroke: p.getAttribute("stroke") });
+      if (color) {
+        p.setAttribute("fill", color);
+        p.setAttribute("stroke", color);
+      } else {
+        const o = originalPaint.get(p);
+        if (o.fill === null) p.removeAttribute("fill"); else p.setAttribute("fill", o.fill);
+        if (o.stroke === null) p.removeAttribute("stroke"); else p.setAttribute("stroke", o.stroke);
+      }
     });
   }
 
