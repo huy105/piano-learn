@@ -21,6 +21,10 @@ import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.Repeat
 import androidx.compose.material.icons.filled.Speed
+import androidx.compose.material.icons.filled.Visibility
+import androidx.compose.material3.Checkbox
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilledIconButton
@@ -66,7 +70,7 @@ import com.example.pianoapp.ui.theme.LocalNoteColors
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun PlayerScreen(container: AppContainer, songId: Long, onBack: () -> Unit, onOpenMidi: () -> Unit) {
-    val vm = rememberViewModel(key = "player-$songId") { PlayerViewModel(songId, container.repository, container.midi) }
+    val vm = rememberViewModel(key = "player-$songId") { PlayerViewModel(songId, container.repository, container.midi, container.settings) }
     val ui by vm.ui.collectAsStateWithLifecycle()
     val midiState by container.midi.state.collectAsStateWithLifecycle()
     val noteColors = LocalNoteColors.current
@@ -93,6 +97,8 @@ fun PlayerScreen(container: AppContainer, songId: Long, onBack: () -> Unit, onOp
                     onLoop = { showLoop = true },
                     onRestart = vm::restart,
                     onTogglePlay = vm::togglePlay,
+                    onShowMeasureNumbers = vm::setShowMeasureNumbers,
+                    onShowFingerings = vm::setShowFingerings,
                 )
                 HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
 
@@ -113,6 +119,8 @@ fun PlayerScreen(container: AppContainer, songId: Long, onBack: () -> Unit, onOp
                             correctColor = noteColors.correct,
                             cursorColor = MaterialTheme.colorScheme.primary,
                             resetKey = ui.resetKey,
+                            showMeasureNumbers = ui.showMeasureNumbers,
+                            showFingerings = ui.showFingerings,
                             onLoaded = vm::onSheetLoaded,
                             onError = vm::onSheetError,
                             modifier = Modifier.fillMaxSize(),
@@ -181,6 +189,8 @@ private fun Controls(
     onLoop: () -> Unit,
     onRestart: () -> Unit,
     onTogglePlay: () -> Unit,
+    onShowMeasureNumbers: (Boolean) -> Unit,
+    onShowFingerings: (Boolean) -> Unit,
 ) {
     Row(
         Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(horizontal = 16.dp, vertical = 8.dp),
@@ -219,12 +229,49 @@ private fun Controls(
             label = { Text(ui.loop?.let { "Ô ${it.startMeasure + 1} → ${it.endMeasure + 1}" } ?: "Loop") },
             leadingIcon = { Icon(Icons.Default.Repeat, null) },
         )
+        DisplayMenu(
+            showMeasureNumbers = ui.showMeasureNumbers,
+            showFingerings = ui.showFingerings,
+            onShowMeasureNumbers = onShowMeasureNumbers,
+            onShowFingerings = onShowFingerings,
+        )
         Spacer(Modifier.width(8.dp))
         FilledTonalIconButton(onClick = onRestart) { Icon(Icons.Default.Refresh, "Chơi lại") }
         if (ui.mode == PracticeMode.PLAY) {
             FilledIconButton(onClick = onTogglePlay) {
                 Icon(if (ui.playing) Icons.Default.Pause else Icons.Default.PlayArrow, if (ui.playing) "Tạm dừng" else "Bắt đầu")
             }
+        }
+    }
+}
+
+/** Nút "Hiển thị": bật/tắt số ô nhịp và số ngón tay trên sheet. */
+@Composable
+private fun DisplayMenu(
+    showMeasureNumbers: Boolean,
+    showFingerings: Boolean,
+    onShowMeasureNumbers: (Boolean) -> Unit,
+    onShowFingerings: (Boolean) -> Unit,
+) {
+    var open by remember { mutableStateOf(false) }
+    Box {
+        FilterChip(
+            selected = showMeasureNumbers || showFingerings,
+            onClick = { open = true },
+            label = { Text("Hiển thị") },
+            leadingIcon = { Icon(Icons.Default.Visibility, null) },
+        )
+        DropdownMenu(expanded = open, onDismissRequest = { open = false }) {
+            DropdownMenuItem(
+                text = { Text("Số ô nhịp") },
+                leadingIcon = { Checkbox(checked = showMeasureNumbers, onCheckedChange = null) },
+                onClick = { onShowMeasureNumbers(!showMeasureNumbers) },
+            )
+            DropdownMenuItem(
+                text = { Text("Số ngón tay") },
+                leadingIcon = { Checkbox(checked = showFingerings, onCheckedChange = null) },
+                onClick = { onShowFingerings(!showFingerings) },
+            )
         }
     }
 }

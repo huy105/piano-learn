@@ -14,7 +14,8 @@
 <script>
 /*
  * Cầu nối giữa Kotlin (SheetView.kt) và OpenSheetMusicDisplay.
- * Kotlin gọi: pianoSheet.load(xml), goTo(index), colorNotes(json), setDimmedStaves(json), clearColors(), setCursorColor(hex)
+ * Kotlin gọi: pianoSheet.load(xml), goTo(index), colorNotes(json), setDimmedStaves(json), clearColors(), setCursorColor(hex),
+ *             setDisplayOptions(json) để bật/tắt số ô nhịp và số ngón tay
  * JS gọi lại: Android.onReady(), Android.onLoaded(stepCount), Android.onError(message)
  */
 (function () {
@@ -27,6 +28,23 @@
   let lastColors = {};
   const colored = new Map(); // SVG element -> màu đã tô (giữ màu xanh khi đã qua bước)
   let correctColor = "#2E9E5B";
+  // Bật/tắt số ô nhịp và số ngón tay (đổi từ màn hình chơi)
+  let display = { measureNumbers: true, fingerings: true };
+
+  let lastXml = null;
+
+  function displayOptions() {
+    return {
+      drawMeasureNumbers: display.measureNumbers,
+      measureNumberInterval: 1, // in số ở mọi ô để khớp với nút Loop ("Ô 5 → 8")
+    };
+  }
+
+  // setOptions({drawFingerings}) của OSMD chỉ tắt được, không bật lại được; và số ngón được tạo lúc nạp bài.
+  // Nên đặt thẳng quy tắc, rồi nạp lại bài khi tuỳ chọn này đổi.
+  function applyFingeringRule() {
+    if (osmd && osmd.EngravingRules) osmd.EngravingRules.RenderFingerings = display.fingerings;
+  }
 
   function midiOf(note) {
     // OSMD: halfTone = nốt + 12 × (octave XML) ⇒ MIDI = halfTone + 12
@@ -102,13 +120,30 @@
     moveTo(target);
     colored.clear();
     applyDim();
+    if (loaded) applyColors(lastColors); // vẽ lại thì tô lại màu của bước hiện tại
+  }
+
+  function applyColors(colors) {
+    const notes = osmd.cursor.GNotesUnderCursor() || [];
+    notes.forEach(gn => {
+      const el = gn.getSVGGElement && gn.getSVGGElement();
+      const m = midiOf(gn.sourceNote);
+      if (!el || m === null) return;
+      const color = colors[String(m)];
+      if (color) { paint(el, color); colored.set(el, color); }
+      else if (colored.has(el) && colored.get(el) !== correctColor) { paint(el, null); colored.delete(el); }
+    });
   }
 
   window.pianoSheet = {
     async load(xml) {
       try {
         loaded = false;
+        lastXml = xml;
+        applyFingeringRule();
         await osmd.load(xml);
+        osmd.setOptions(displayOptions());
+        applyFingeringRule();
         cursorPos = 0;
         render();
         loaded = true;
@@ -129,15 +164,7 @@
     colorNotes(colorsJson) {
       if (!loaded) return;
       lastColors = JSON.parse(colorsJson);
-      const notes = osmd.cursor.GNotesUnderCursor() || [];
-      notes.forEach(gn => {
-        const el = gn.getSVGGElement && gn.getSVGGElement();
-        const m = midiOf(gn.sourceNote);
-        if (!el || m === null) return;
-        const color = lastColors[String(m)];
-        if (color) { paint(el, color); colored.set(el, color); }
-        else if (colored.has(el) && colored.get(el) !== correctColor) { paint(el, null); colored.delete(el); }
-      });
+      applyColors(lastColors);
     },
     clearColors() {
       colored.forEach((_, el) => paint(el, null));
@@ -148,6 +175,29 @@
       if (loaded) applyDim();
     },
     setCorrectColor(hex) { correctColor = hex; },
+    /** json: {"measureNumbers": true, "fingerings": false}. Vẽ lại sheet, giữ vị trí con trỏ. */
+    async setDisplayOptions(json) {
+      const next = Object.assign({}, display, JSON.parse(json));
+      if (next.measureNumbers === display.measureNumbers && next.fingerings === display.fingerings) return;
+      const fingeringsChanged = next.fingerings !== display.fingerings;
+      display = next;
+      if (!osmd) return;
+      try {
+        osmd.setOptions(displayOptions());
+        applyFingeringRule();
+        if (!loaded) return;
+        if (fingeringsChanged && lastXml) {
+          loaded = false;
+          await osmd.load(lastXml);
+          osmd.setOptions(displayOptions());
+          applyFingeringRule();
+          loaded = true;
+        }
+        render();
+      } catch (e) {
+        bridge.onError(String(e && e.message || e));
+      }
+    },
     setCursorColor(hex) {
       if (osmd && osmd.cursor && osmd.cursor.CursorOptions) {
         osmd.cursor.CursorOptions = Object.assign({}, osmd.cursor.CursorOptions, { color: hex });

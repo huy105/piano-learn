@@ -3,6 +3,7 @@ package com.example.pianoapp.ui.player
 import android.util.Log
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.example.pianoapp.data.SettingsStore
 import com.example.pianoapp.data.SongEntity
 import com.example.pianoapp.data.SongRepository
 import com.example.pianoapp.engine.PlayModeEngine
@@ -61,12 +62,17 @@ data class PlayerUiState(
     val result: PracticeStats? = null,
     /** Tăng mỗi lần chơi lại để sheet xoá màu */
     val resetKey: Int = 0,
+    /** Hiện số ô nhịp trên sheet */
+    val showMeasureNumbers: Boolean = true,
+    /** Hiện số ngón tay trên sheet */
+    val showFingerings: Boolean = true,
 )
 
 class PlayerViewModel(
     private val songId: Long,
     private val repository: SongRepository,
     private val midi: MidiConnectionManager,
+    private val settings: SettingsStore,
 ) : ViewModel() {
 
     private val _ui = MutableStateFlow(PlayerUiState())
@@ -83,6 +89,12 @@ class PlayerViewModel(
         viewModelScope.launch { load() }
         viewModelScope.launch {
             midi.noteInputs.collect { engine?.onInput(it) }
+        }
+        viewModelScope.launch {
+            settings.showMeasureNumbers.collect { show -> _ui.update { it.copy(showMeasureNumbers = show) } }
+        }
+        viewModelScope.launch {
+            settings.showFingerings.collect { show -> _ui.update { it.copy(showFingerings = show) } }
         }
     }
 
@@ -186,6 +198,16 @@ class PlayerViewModel(
     }
 
     fun dismissResult() = _ui.update { it.copy(result = null) }
+
+    /** Bật/tắt số ô nhịp trên sheet; lưu lại cho mọi bài. */
+    fun setShowMeasureNumbers(show: Boolean) {
+        viewModelScope.launch { settings.setShowMeasureNumbers(show) }
+    }
+
+    /** Bật/tắt số ngón tay trên sheet; lưu lại cho mọi bài. */
+    fun setShowFingerings(show: Boolean) {
+        viewModelScope.launch { settings.setShowFingerings(show) }
+    }
 
     fun onSheetLoaded(osmdSteps: Int) {
         val expected = score?.cursorBeats?.size ?: return

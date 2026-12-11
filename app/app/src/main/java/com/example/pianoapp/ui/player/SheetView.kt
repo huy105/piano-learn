@@ -43,6 +43,8 @@ class SheetBridge(
  * @param noteColors màu cho các nốt dưới con trỏ, theo số MIDI
  * @param dimmedStaves các khuông bị làm mờ (tay không luyện)
  * @param resetKey đổi giá trị để xoá hết màu đã tô (khi chơi lại)
+ * @param showMeasureNumbers hiện số ô nhịp trên sheet
+ * @param showFingerings hiện số ngón tay (nếu file có ghi)
  * @param onLoaded số bước con trỏ OSMD đếm được (để kiểm tra khớp với engine)
  */
 @SuppressLint("SetJavaScriptEnabled")
@@ -55,6 +57,8 @@ fun SheetView(
     correctColor: Color,
     cursorColor: Color,
     resetKey: Int,
+    showMeasureNumbers: Boolean,
+    showFingerings: Boolean,
     onLoaded: (Int) -> Unit,
     onError: (String) -> Unit,
     modifier: Modifier = Modifier,
@@ -93,6 +97,12 @@ fun SheetView(
 
     fun js(code: String) = webView.evaluateJavascript(code, null)
 
+    // Đặt trước khi load để lần vẽ đầu đã đúng; đổi khi đang xem thì sheet vẽ lại, giữ vị trí con trỏ
+    LaunchedEffect(pageReady, showMeasureNumbers, showFingerings) {
+        if (!pageReady) return@LaunchedEffect
+        val json = JSONObject().put("measureNumbers", showMeasureNumbers).put("fingerings", showFingerings)
+        js("pianoSheet.setDisplayOptions(${JSONObject.quote(json.toString())})")
+    }
     LaunchedEffect(pageReady, musicXml) {
         if (!pageReady) return@LaunchedEffect
         scoreLoaded = false
