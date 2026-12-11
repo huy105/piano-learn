@@ -95,17 +95,20 @@ class WaitModeEngine(
 
     private fun advance(s: PracticeState): PracticeState {
         chordStartMs = null
+        val done = steps[s.stepIndex]
+        var marks = s.marks + (done.cursorIndex to done.pitches.associateWith { NoteMark.CORRECT })
         var next = s.stepIndex + 1
         var stats = s.stats
         if (next >= steps.size) {
             if (!loop) {
                 return s.copy(
                     stepIndex = steps.size, currentStep = null, targetPitches = emptySet(),
-                    correctPitches = emptySet(), finished = true, isRunning = false,
+                    correctPitches = emptySet(), finished = true, isRunning = false, marks = marks,
                 )
             }
             next = 0
             stats = stats.copy(totalNotes = stats.totalNotes + totalNotesPerPass)
+            marks = emptyMap() // lượt loop mới: sheet sạch lại
         }
         val step = steps[next]
         return s.copy(
@@ -115,6 +118,7 @@ class WaitModeEngine(
             correctPitches = emptySet(),
             cursorIndex = step.cursorIndex,
             stats = stats,
+            marks = marks,
         )
     }
 }

@@ -128,6 +128,7 @@ class PlayModeEngine(
         val elapsed = nowMs - startMs
         var s = _state.value
         var stats = s.stats
+        var marks = s.marks
 
         // Trượt: bước đã qua cửa sổ chấm mà còn nốt chưa bấm
         for (i in steps.indices) {
@@ -135,6 +136,11 @@ class PlayModeEngine(
             if (expectedMs(i) + GOOD_MS < elapsed) {
                 missChecked[i] = true
                 stats = stats.copy(missed = stats.missed + (steps[i].pitches - matched[i]).size)
+                // Bước đã hết cửa sổ chấm: cố định màu (đúng = xanh; muộn hợp âm hoặc trượt = đỏ)
+                val green = greenOf(i)
+                marks = marks + (steps[i].cursorIndex to steps[i].pitches.associateWith {
+                    if (it in green) NoteMark.CORRECT else NoteMark.WRONG
+                })
             } else if (expectedMs(i) > elapsed) break
         }
 
@@ -143,9 +149,10 @@ class PlayModeEngine(
             if (loop) {
                 startMs = nowMs - songMs(originBeat)
                 clearPass()
+                marks = emptyMap() // lượt loop mới: sheet sạch lại
                 stats = stats.copy(totalNotes = stats.totalNotes + totalNotesPerPass)
             } else {
-                _state.value = s.copy(stats = stats, finished = true, isRunning = false, currentStep = null, targetPitches = emptySet())
+                _state.value = s.copy(stats = stats, marks = marks, finished = true, isRunning = false, currentStep = null, targetPitches = emptySet())
                 return
             }
         }
@@ -162,6 +169,7 @@ class PlayModeEngine(
             correctPitches = greenOf(idx),
             cursorIndex = step.cursorIndex,
             chordLate = s.chordLate && idx == s.stepIndex,
+            marks = marks,
             stats = stats,
         )
         _state.value = s

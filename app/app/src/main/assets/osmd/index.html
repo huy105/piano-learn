@@ -15,7 +15,12 @@
 /*
  * Cầu nối giữa Kotlin (SheetView.kt) và OpenSheetMusicDisplay.
  * Kotlin gọi: pianoSheet.load(xml), goTo(index), colorNotes(json), setDimmedStaves(json), clearColors(), setCursorColor(hex),
- *             setDisplayOptions(json) để bật/tắt số ô nhịp và số ngón tay
+ *             setDisplayOptions(json) để bật/tắt số ô nhịp và số ngón tay,
+ *             markStep(index, json) để tô màu cố định cho một bước đã xong (đúng = xanh, sai/trượt = đỏ)
+ *
+ * Hai lớp màu:
+ *  - màu "đang chơi" (colorNotes): chỉ cho nốt dưới con trỏ, bỏ khi con trỏ đi tiếp;
+ *  - màu "đã xong" (markStep): giữ nguyên tới khi chơi lại (clearColors), vẽ lại cả khi sheet vẽ lại.
  * JS gọi lại: Android.onReady(), Android.onLoaded(stepCount), Android.onError(message)
  */
 (function () {
@@ -26,7 +31,10 @@
   let stepCount = 0;
   let dimmed = [];
   let lastColors = {};
-  const colored = new Map(); // SVG element -> màu đã tô (giữ màu xanh khi đã qua bước)
+  const colored = new Map();   // SVG element -> màu "đang chơi" ở bước dưới con trỏ
+  const finalColor = new Map(); // SVG element -> màu "đã xong"
+  let stepNotes = [];           // index bước -> các Note (nguồn) của bước đó, để tô màu bước bất kỳ
+  const marks = new Map();      // index bước -> {"midi": màu} đã xong
   let correctColor = "#2E9E5B";
   // Bật/tắt số ô nhịp và số ngón tay (đổi từ màn hình chơi)
   let display = { measureNumbers: true, fingerings: true };
@@ -97,7 +105,14 @@
     c.reset();
     const it = c.Iterator;
     let n = 0;
-    while (!it.EndReached && n < 100000) { n++; it.moveToNext(); }
+    stepNotes = [];
+    while (!it.EndReached && n < 100000) {
+      const notes = [];
+      (it.CurrentVisibleVoiceEntries() || []).forEach(ve => (ve.Notes || []).forEach(note => notes.push(note)));
+      stepNotes.push(notes);
+      n++;
+      it.moveToNext();
+    }
     c.reset();
     stepCount = n;
     return n;
@@ -116,9 +131,29 @@
     while (cursorPos < index && !c.Iterator.EndReached) { c.next(); cursorPos++; }
   }
 
-  function clearWrongColors() {
-    colored.forEach((color, el) => {
-      if (color !== correctColor) { paint(el, null); colored.delete(el); }
+  /** Bỏ màu "đang chơi" của một nốt: trả về màu "đã xong" nếu có, nếu không thì màu gốc. */
+  function unpaintLive(el) {
+    paint(el, finalColor.get(el) || null);
+    colored.delete(el);
+  }
+
+  function clearLiveColors() {
+    [...colored.keys()].forEach(unpaintLive);
+  }
+
+  function paintMark(index) {
+    const colors = marks.get(index);
+    const notes = stepNotes[index];
+    if (!colors || !notes) return;
+    notes.forEach(note => {
+      const m = midiOf(note);
+      const color = m === null ? null : colors[String(m)];
+      if (!color) return;
+      const gn = osmd.EngravingRules.GNote(note);
+      const el = gn && gn.getSVGGElement && gn.getSVGGElement();
+      if (!el) return;
+      finalColor.set(el, color);
+      if (!colored.has(el)) paint(el, color);
     });
   }
 
@@ -130,8 +165,12 @@
     osmd.cursor.reset();
     moveTo(target);
     colored.clear();
+    finalColor.clear();
     applyDim();
-    if (loaded) applyColors(lastColors); // vẽ lại thì tô lại màu của bước hiện tại
+    if (loaded) {
+      marks.forEach((_, i) => paintMark(i)); // vẽ lại thì tô lại các bước đã xong
+      applyColors(lastColors);               // và màu của bước hiện tại
+    }
   }
 
   function applyColors(colors) {
@@ -142,7 +181,7 @@
       if (!el || m === null) return;
       const color = colors[String(m)];
       if (color) { paint(el, color); colored.set(el, color); }
-      else if (colored.has(el) && colored.get(el) !== correctColor) { paint(el, null); colored.delete(el); }
+      else if (colored.has(el)) unpaintLive(el);
     });
   }
 
@@ -151,6 +190,10 @@
       try {
         loaded = false;
         lastXml = xml;
+        marks.clear();
+        finalColor.clear();
+        colored.clear();
+        lastColors = {};
         applyFingeringRule();
         await osmd.load(xml);
         osmd.setOptions(displayOptions());
@@ -167,7 +210,7 @@
     },
     goTo(index) {
       if (!loaded) return;
-      if (index !== cursorPos) clearWrongColors();
+      if (index !== cursorPos) { clearLiveColors(); lastColors = {}; }
       moveTo(index);
       scrollToCursor();
     },
@@ -179,7 +222,16 @@
     },
     clearColors() {
       colored.forEach((_, el) => paint(el, null));
+      finalColor.forEach((_, el) => paint(el, null));
       colored.clear();
+      finalColor.clear();
+      marks.clear();
+    },
+    /** colorsJson: {"64": "#2E9E5B", "48": "#E5484D"}: màu cố định cho các nốt của bước `index` đã xong. */
+    markStep(index, colorsJson) {
+      if (!loaded) return;
+      marks.set(index, JSON.parse(colorsJson));
+      paintMark(index);
     },
     setDimmedStaves(json) {
       dimmed = JSON.parse(json);
@@ -202,6 +254,8 @@
           await osmd.load(lastXml);
           osmd.setOptions(displayOptions());
           applyFingeringRule();
+          osmd.render();
+          countSteps(); // nạp lại bài thì Note là đối tượng mới: dựng lại danh sách nốt của từng bước
           loaded = true;
         }
         render();

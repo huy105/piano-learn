@@ -7,6 +7,9 @@ enum class PracticeMode { WAIT, PLAY }
 
 enum class Grade { PERFECT, GOOD }
 
+/** Kết quả cố định của một nốt trong bước đã xong, để tô trên sheet: đúng = xanh, sai/trượt = đỏ. */
+enum class NoteMark { CORRECT, WRONG }
+
 /** Thống kê để hiện màn hình tổng kết. */
 data class PracticeStats(
     val correct: Int = 0,
@@ -54,6 +57,11 @@ data class PracticeState(
     val isRunning: Boolean = false,
     /** Vừa đánh hợp âm không cùng lúc: phải nhấc tay và đánh lại các nốt của hợp âm. */
     val chordLate: Boolean = false,
+    /**
+     * Các bước đã xong trong lượt chơi này: vị trí con trỏ (`Step.cursorIndex`) -> (số MIDI -> kết quả).
+     * Sheet giữ màu các nốt này tới khi chơi lại; loop sang lượt mới thì xoá.
+     */
+    val marks: Map<Int, Map<Int, NoteMark>> = emptyMap(),
 )
 
 /** Khoảng thời gian tối đa giữa nốt đầu và nốt cuối của một hợp âm để tính là "đánh cùng lúc". */

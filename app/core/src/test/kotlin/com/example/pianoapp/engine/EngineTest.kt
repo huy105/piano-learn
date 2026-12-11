@@ -151,6 +151,38 @@ class EngineTest {
         assertEquals(0, st.stats.missed) // nốt muộn không bị tính thêm "trượt"
     }
 
+    // ---------------- Màu cố định cho bước đã xong ----------------
+
+    @Test fun `wait mode marks every finished note green, single notes too`() {
+        val e = WaitModeEngine(StepBuilder.build(score, HandSelection.BOTH))
+        e.onInput(on(64)); e.onInput(on(48)); e.onInput(on(55)) // bước 0: hợp âm
+        listOf(64, 48, 55).forEach { e.onInput(off(it)) }
+        e.onInput(on(64)) // bước 1: nốt đơn, xong ngay
+        val marks = e.state.value.marks
+        assertEquals(mapOf(64 to NoteMark.CORRECT, 48 to NoteMark.CORRECT, 55 to NoteMark.CORRECT), marks[0])
+        assertEquals(mapOf(64 to NoteMark.CORRECT), marks[1])
+        assertEquals(2, marks.size)
+    }
+
+    @Test fun `wait mode loop clears marks for the new pass`() {
+        val e = WaitModeEngine(StepBuilder.build(score, HandSelection.RIGHT, LoopRange(0, 0)), loop = true)
+        listOf(64, 64, 65).forEach { e.onInput(on(it)); e.onInput(off(it)) }
+        assertEquals(3, e.state.value.marks.size)
+        e.onInput(on(67)) // hết ô 1 -> quay về đầu
+        assertTrue(e.state.value.marks.isEmpty())
+    }
+
+    @Test fun `play mode marks hit notes green and missed notes red`() {
+        val e = playEngine()
+        e.start(0.0)
+        e.onInput(on(64, 1000.0)) // bước 0 đúng; bước 1 (1500 ms) bỏ qua
+        var t = 0.0
+        while (t < 1800) { e.tick(t); t += 16.0 }
+        val marks = e.state.value.marks
+        assertEquals(mapOf(64 to NoteMark.CORRECT), marks[0])
+        assertEquals(mapOf(64 to NoteMark.WRONG), marks[1])
+    }
+
     // ---------------- Play mode ----------------
     // Tempo 120 ⇒ 500 ms / phách; lead-in 2 phách = 1000 ms. Bước i (tay phải, ô 1) ở 1000 + 500·i ms.
 

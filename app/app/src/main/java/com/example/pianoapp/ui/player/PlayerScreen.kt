@@ -60,6 +60,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.example.pianoapp.AppContainer
 import com.example.pianoapp.engine.ChordTiming
 import com.example.pianoapp.engine.Grade
+import com.example.pianoapp.engine.NoteMark
 import com.example.pianoapp.engine.PracticeMode
 import com.example.pianoapp.engine.PracticeState
 import com.example.pianoapp.score.model.Hand
@@ -122,12 +123,20 @@ fun PlayerScreen(container: AppContainer, songId: Long, onBack: () -> Unit, onOp
                     p.correctPitches.forEach { put(it, noteColors.correct) }
                 }
 
+                // Màu cố định cho các bước đã xong: đúng = xanh, sai/trượt = đỏ
+                val stepMarks = remember(p.marks, noteColors) {
+                    p.marks.mapValues { (_, notes) ->
+                        notes.mapValues { (_, mark) -> if (mark == NoteMark.CORRECT) noteColors.correct else noteColors.wrong }
+                    }
+                }
+
                 Box(Modifier.weight(1f).fillMaxWidth().background(Color(0xFFFFFDFB))) {
                     ui.musicXml?.let { xml ->
                         SheetView(
                             musicXml = xml,
                             cursorIndex = p.cursorIndex,
                             noteColors = sheetColors,
+                            stepMarks = stepMarks,
                             dimmedStaves = ui.dimmedStaves,
                             correctColor = noteColors.correct,
                             cursorColor = MaterialTheme.colorScheme.primary,

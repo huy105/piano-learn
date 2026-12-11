@@ -40,7 +40,8 @@ class SheetBridge(
  * Sheet nhạc khuông đôi vẽ bằng OpenSheetMusicDisplay trong WebView (chạy offline từ assets).
  *
  * @param cursorIndex vị trí con trỏ (index trong `Score.cursorBeats`)
- * @param noteColors màu cho các nốt dưới con trỏ, theo số MIDI
+ * @param noteColors màu cho các nốt dưới con trỏ, theo số MIDI (bỏ khi con trỏ đi tiếp)
+ * @param stepMarks màu cố định cho các bước đã xong: vị trí con trỏ -> (số MIDI -> màu)
  * @param dimmedStaves các khuông bị làm mờ (tay không luyện)
  * @param resetKey đổi giá trị để xoá hết màu đã tô (khi chơi lại)
  * @param showMeasureNumbers hiện số ô nhịp trên sheet
@@ -53,6 +54,7 @@ fun SheetView(
     musicXml: String,
     cursorIndex: Int,
     noteColors: Map<Int, Color>,
+    stepMarks: Map<Int, Map<Int, Color>>,
     dimmedStaves: List<Int>,
     correctColor: Color,
     cursorColor: Color,
@@ -97,6 +99,9 @@ fun SheetView(
 
     fun js(code: String) = webView.evaluateJavascript(code, null)
 
+    // Chỉ gửi các bước mới/đổi; nếu danh sách bị xoá bớt (chơi lại, loop sang lượt mới) thì xoá màu rồi gửi lại hết
+    val sentMarks = remember { mutableMapOf<Int, Map<Int, Color>>() }
+
     // Đặt trước khi load để lần vẽ đầu đã đúng; đổi khi đang xem thì sheet vẽ lại, giữ vị trí con trỏ
     LaunchedEffect(pageReady, showMeasureNumbers, showFingerings) {
         if (!pageReady) return@LaunchedEffect
@@ -114,10 +119,23 @@ fun SheetView(
         if (scoreLoaded) js("pianoSheet.setDimmedStaves(${JSONObject.quote(JSONArray(dimmedStaves).toString())})")
     }
     LaunchedEffect(scoreLoaded, resetKey) {
-        if (scoreLoaded) js("pianoSheet.clearColors()")
+        if (scoreLoaded) { js("pianoSheet.clearColors()"); sentMarks.clear() }
     }
     LaunchedEffect(scoreLoaded, cursorIndex) {
         if (scoreLoaded) js("pianoSheet.goTo($cursorIndex)")
+    }
+    LaunchedEffect(scoreLoaded, stepMarks) {
+        if (!scoreLoaded) { sentMarks.clear(); return@LaunchedEffect }
+        if (!stepMarks.keys.containsAll(sentMarks.keys)) {
+            js("pianoSheet.clearColors()")
+            sentMarks.clear()
+        }
+        stepMarks.forEach { (index, colors) ->
+            if (sentMarks[index] == colors) return@forEach
+            val json = JSONObject().apply { colors.forEach { (pitch, color) -> put(pitch.toString(), color.hex()) } }
+            js("pianoSheet.markStep($index, ${JSONObject.quote(json.toString())})")
+            sentMarks[index] = colors
+        }
     }
     LaunchedEffect(scoreLoaded, cursorIndex, noteColors) {
         if (!scoreLoaded) return@LaunchedEffect
