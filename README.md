@@ -10,3 +10,4 @@ Tài liệu tự học piano cho người mới.
 | [bai-hat/](bai-hat/) | [Little Life – phân tích đoạn đầu](bai-hat/LittleLife.md) |
 | [ke-hoach/](ke-hoach/) | [Kế hoạch tháng 1](ke-hoach/thang-1/PlanMonh1th.md) |
 | [images/](images/) | Hình minh họa dùng chung |
+| [app/](app/) | [Piano Cam](app/README.md) – app Android học piano kiểu Flowkey (nhận MIDI Bluetooth, chấm đúng/sai, load sheet MusicXML/MIDI). Bản APK ở [Releases](https://github.com/huy105/piano-learn/releases) |
