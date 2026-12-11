@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Theme thật nằm trong Compose (ui/theme). Đây chỉ là nền cho cửa sổ trước khi Compose vẽ. -->
+    <style name="Theme.PianoApp" parent="android:Theme.Material.Light.NoActionBar">
+        <item name="android:windowBackground">@color/window_background</item>
+        <item name="android:statusBarColor">@android:color/transparent</item>
+    </style>
+    <color name="window_background">#FFF8F5</color>
+</resources>

@@ -1,0 +1,184 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+<style>
+  html, body { margin: 0; padding: 0; background: #FFFDFB; }
+  #sheet { padding: 4px 8px 40px; }
+</style>
+<script src="opensheetmusicdisplay.min.js"></script>
+</head>
+<body>
+<div id="sheet"></div>
+<script>
+/*
+ * Cầu nối giữa Kotlin (SheetView.kt) và OpenSheetMusicDisplay.
+ * Kotlin gọi: pianoSheet.load(xml), goTo(index), colorNotes(json), setDimmedStaves(json), clearColors(), setCursorColor(hex)
+ * JS gọi lại: Android.onReady(), Android.onLoaded(stepCount), Android.onError(message)
+ */
+(function () {
+  const bridge = window.Android || { onReady() {}, onLoaded() {}, onError(m) { console.error(m); } };
+  let osmd = null;
+  let loaded = false;
+  let cursorPos = 0;
+  let stepCount = 0;
+  let dimmed = [];
+  let lastColors = {};
+  const colored = new Map(); // SVG element -> màu đã tô (giữ màu xanh khi đã qua bước)
+  let correctColor = "#2E9E5B";
+
+  function midiOf(note) {
+    // OSMD: halfTone = nốt + 12 × (octave XML) ⇒ MIDI = halfTone + 12
+    if (!note || note.isRest && note.isRest()) return null;
+    const p = note.Pitch;
+    if (p && typeof p.getHalfTone === "function") return p.getHalfTone() + 12;
+    if (typeof note.halfTone === "number") return note.halfTone + 12;
+    return null;
+  }
+
+  function paint(el, color) {
+    if (!el) return;
+    el.querySelectorAll("path, ellipse, rect").forEach(p => {
+      if (color) { p.setAttribute("fill", color); p.setAttribute("stroke", color); }
+      else { p.removeAttribute("fill"); p.removeAttribute("stroke"); }
+    });
+  }
+
+  function forEachGraphicalNote(fn) {
+    const rows = osmd.GraphicSheet.MeasureList || [];
+    rows.forEach(row => (row || []).forEach(measure => {
+      if (!measure) return;
+      const staffId = measure.ParentStaff ? measure.ParentStaff.idInMusicSheet : 0;
+      (measure.staffEntries || []).forEach(se => (se.graphicalVoiceEntries || []).forEach(gve =>
+        (gve.notes || []).forEach(gn => fn(gn, staffId))));
+    }));
+  }
+
+  function applyDim() {
+    forEachGraphicalNote((gn, staffId) => {
+      const el = gn.getSVGGElement && gn.getSVGGElement();
+      if (el) el.style.opacity = dimmed.indexOf(staffId) >= 0 ? "0.28" : "1";
+    });
+  }
+
+  function countSteps() {
+    // Đếm bằng iterator, không gọi cursor.next(): next() ở nốt cuối làm OSMD lỗi khi cập nhật con trỏ
+    const c = osmd.cursor;
+    c.reset();
+    const it = c.Iterator;
+    let n = 0;
+    while (!it.EndReached && n < 100000) { n++; it.moveToNext(); }
+    c.reset();
+    stepCount = n;
+    return n;
+  }
+
+  function scrollToCursor() {
+    const el = osmd.cursor && osmd.cursor.cursorElement;
+    if (el && el.scrollIntoView) el.scrollIntoView({ block: "center", behavior: "smooth" });
+  }
+
+  function moveTo(index) {
+    const c = osmd.cursor;
+    // Không bao giờ gọi next() ở nốt cuối: OSMD lỗi khi cập nhật con trỏ vượt quá cuối bài
+    index = Math.max(0, Math.min(index, stepCount - 1));
+    if (index < cursorPos) { c.reset(); cursorPos = 0; }
+    while (cursorPos < index && !c.Iterator.EndReached) { c.next(); cursorPos++; }
+  }
+
+  function clearWrongColors() {
+    colored.forEach((color, el) => {
+      if (color !== correctColor) { paint(el, null); colored.delete(el); }
+    });
+  }
+
+  function render() {
+    osmd.render();
+    osmd.cursor.show();
+    const target = cursorPos;
+    cursorPos = 0;
+    osmd.cursor.reset();
+    moveTo(target);
+    colored.clear();
+    applyDim();
+  }
+
+  window.pianoSheet = {
+    async load(xml) {
+      try {
+        loaded = false;
+        await osmd.load(xml);
+        cursorPos = 0;
+        render();
+        loaded = true;
+        bridge.onLoaded(countSteps());
+        osmd.cursor.reset();
+        osmd.cursor.show();
+      } catch (e) {
+        bridge.onError(String(e && e.message || e));
+      }
+    },
+    goTo(index) {
+      if (!loaded) return;
+      if (index !== cursorPos) clearWrongColors();
+      moveTo(index);
+      scrollToCursor();
+    },
+    /** colorsJson: {"64": "#2E9E5B", "48": "#E5484D"} cho các nốt dưới con trỏ */
+    colorNotes(colorsJson) {
+      if (!loaded) return;
+      lastColors = JSON.parse(colorsJson);
+      const notes = osmd.cursor.GNotesUnderCursor() || [];
+      notes.forEach(gn => {
+        const el = gn.getSVGGElement && gn.getSVGGElement();
+        const m = midiOf(gn.sourceNote);
+        if (!el || m === null) return;
+        const color = lastColors[String(m)];
+        if (color) { paint(el, color); colored.set(el, color); }
+        else if (colored.has(el) && colored.get(el) !== correctColor) { paint(el, null); colored.delete(el); }
+      });
+    },
+    clearColors() {
+      colored.forEach((_, el) => paint(el, null));
+      colored.clear();
+    },
+    setDimmedStaves(json) {
+      dimmed = JSON.parse(json);
+      if (loaded) applyDim();
+    },
+    setCorrectColor(hex) { correctColor = hex; },
+    setCursorColor(hex) {
+      if (osmd && osmd.cursor && osmd.cursor.CursorOptions) {
+        osmd.cursor.CursorOptions = Object.assign({}, osmd.cursor.CursorOptions, { color: hex });
+        if (loaded) osmd.cursor.update();
+      }
+    },
+  };
+
+  try {
+    osmd = new opensheetmusicdisplay.OpenSheetMusicDisplay("sheet", {
+      autoResize: false,
+      backend: "svg",
+      drawTitle: false,
+      drawSubtitle: false,
+      drawComposer: false,
+      drawLyricist: false,
+      drawPartNames: false,
+      drawCredits: false,
+      followCursor: true,
+      cursorsOptions: [{ type: 0, color: "#FF7A00", alpha: 0.35, follow: true }],
+    });
+    let resizeTimer = null;
+    window.addEventListener("resize", () => {
+      clearTimeout(resizeTimer);
+      resizeTimer = setTimeout(() => { if (loaded) render(); }, 250);
+    });
+    bridge.onReady();
+  } catch (e) {
+    bridge.onError(String(e && e.message || e));
+  }
+})();
+</script>
+</body>
+</html>

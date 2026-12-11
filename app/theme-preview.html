@@ -1,0 +1,612 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Piano App – Theme cam (preview)</title>
+<style>
+  :root {
+    /* ===== Light scheme (Material 3, seed #FF7A00) ===== */
+    --primary: #FF7A00;
+    --on-primary: #FFFFFF;
+    --primary-container: #FFDCC2;
+    --on-primary-container: #2E1500;
+    --secondary: #765848;
+    --on-secondary: #FFFFFF;
+    --secondary-container: #FFDCC7;
+    --on-secondary-container: #2B160A;
+    --tertiary: #626033;
+    --on-tertiary: #FFFFFF;
+    --tertiary-container: #E8E4AD;
+    --background: #FFF8F5;
+    --surface: #FFF8F5;
+    --surface-container: #FBEAE1;
+    --surface-container-high: #F5E4DB;
+    --on-surface: #221A15;
+    --on-surface-variant: #52443B;
+    --outline: #85736A;
+    --outline-variant: #D7C2B7;
+    --error: #BA1A1A;
+    --on-error: #FFFFFF;
+    /* ===== Trạng thái nốt (dùng chung cho sheet + bàn phím) ===== */
+    --note-target: #FFB877;   /* phím cần bấm */
+    --note-correct: #2E9E5B;  /* bấm đúng */
+    --note-wrong: #E5484D;    /* bấm sai */
+    --cursor: rgba(255,122,0,.22);
+    --key-white: #FFFFFF;
+    --key-black: #221A15;
+    --shadow: 0 1px 3px rgba(34,26,21,.12), 0 4px 12px rgba(34,26,21,.08);
+  }
+  [data-theme="dark"] {
+    --primary: #FFB68A;
+    --on-primary: #4F2500;
+    --primary-container: #E06A00;
+    --on-primary-container: #FFFFFF;
+    --secondary: #E6BEAA;
+    --on-secondary: #432B1D;
+    --secondary-container: #5C4132;
+    --on-secondary-container: #FFDCC7;
+    --tertiary: #CCC893;
+    --on-tertiary: #333209;
+    --tertiary-container: #4A4920;
+    --background: #1A120D;
+    --surface: #1A120D;
+    --surface-container: #271E19;
+    --surface-container-high: #322823;
+    --on-surface: #F0DFD7;
+    --on-surface-variant: #D7C2B7;
+    --outline: #A08D83;
+    --outline-variant: #52443B;
+    --error: #FFB4AB;
+    --on-error: #690005;
+    --note-target: #B85F12;
+    --note-correct: #3DBE72;
+    --note-wrong: #FF6369;
+    --cursor: rgba(255,182,138,.22);
+    --key-white: #F3E9E3;
+    --key-black: #0E0906;
+    --shadow: 0 1px 3px rgba(0,0,0,.4), 0 4px 12px rgba(0,0,0,.3);
+  }
+
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    font-family: "Roboto", "Segoe UI", system-ui, sans-serif;
+    background: var(--background);
+    color: var(--on-surface);
+    transition: background .2s, color .2s;
+  }
+  header.top {
+    position: sticky; top: 0; z-index: 10;
+    display: flex; align-items: center; justify-content: space-between;
+    padding: 14px 28px;
+    background: var(--surface-container);
+    border-bottom: 1px solid var(--outline-variant);
+  }
+  header.top h1 { font-size: 20px; margin: 0; font-weight: 600; }
+  header.top h1 span { color: var(--primary); }
+  main { max-width: 1180px; margin: 0 auto; padding: 28px; }
+  section { margin-bottom: 44px; }
+  h2 { font-size: 22px; margin: 0 0 6px; }
+  .sub { color: var(--on-surface-variant); margin: 0 0 18px; font-size: 14px; }
+
+  /* ---------- Buttons ---------- */
+  .btn {
+    border: none; cursor: pointer; font: inherit; font-weight: 500; font-size: 14px;
+    padding: 10px 22px; border-radius: 999px; display: inline-flex; align-items: center; gap: 8px;
+    transition: filter .15s, transform .05s;
+  }
+  .btn:active { transform: scale(.97); }
+  .btn:hover { filter: brightness(1.06); }
+  .btn-filled { background: var(--primary); color: var(--on-primary); }
+  .btn-tonal { background: var(--secondary-container); color: var(--on-secondary-container); }
+  .btn-outline { background: transparent; color: var(--primary); border: 1px solid var(--outline); }
+  .btn-text { background: transparent; color: var(--primary); }
+  .btn-icon { width: 40px; height: 40px; padding: 0; justify-content: center; border-radius: 50%; font-size: 18px; }
+  .row { display: flex; flex-wrap: wrap; gap: 12px; align-items: center; }
+
+  /* ---------- Palette ---------- */
+  .palette { display: grid; grid-template-columns: repeat(auto-fill, minmax(165px, 1fr)); gap: 12px; }
+  .swatch { border-radius: 14px; padding: 14px; min-height: 92px; display: flex; flex-direction: column; justify-content: space-between; font-size: 13px; box-shadow: var(--shadow); }
+  .swatch b { font-size: 14px; }
+  .swatch code { font-size: 12px; opacity: .85; }
+
+  /* ---------- Typography ---------- */
+  .type-scale div { padding: 6px 0; border-bottom: 1px dashed var(--outline-variant); display: flex; align-items: baseline; gap: 18px; }
+  .type-scale small { width: 140px; color: var(--on-surface-variant); flex-shrink: 0; font-size: 12px; }
+
+  /* ---------- Cards / chips / segmented ---------- */
+  .card { background: var(--surface-container); border-radius: 18px; padding: 18px; box-shadow: var(--shadow); }
+  .chip {
+    display: inline-flex; align-items: center; gap: 6px; padding: 6px 14px; border-radius: 8px;
+    border: 1px solid var(--outline); font-size: 13px; cursor: pointer; user-select: none;
+  }
+  .chip.on { background: var(--secondary-container); color: var(--on-secondary-container); border-color: transparent; }
+  .seg { display: inline-flex; border: 1px solid var(--outline); border-radius: 999px; overflow: hidden; }
+  .seg button { border: none; background: transparent; color: var(--on-surface); padding: 8px 18px; font: inherit; font-size: 14px; cursor: pointer; }
+  .seg button + button { border-left: 1px solid var(--outline); }
+  .seg button.on { background: var(--secondary-container); color: var(--on-secondary-container); font-weight: 600; }
+
+  .status { display: inline-flex; align-items: center; gap: 8px; font-size: 13px; padding: 6px 12px; border-radius: 999px; background: var(--surface-container-high); }
+  .dot { width: 9px; height: 9px; border-radius: 50%; }
+  .dot.ok { background: var(--note-correct); }
+  .dot.wait { background: var(--primary); animation: pulse 1s infinite; }
+  .dot.off { background: var(--outline); }
+  @keyframes pulse { 50% { opacity: .3; } }
+
+  /* ---------- Tempo control ---------- */
+  .tempo { display: flex; flex-direction: column; gap: 14px; }
+  .tempo-value { font-size: 30px; font-weight: 600; }
+  .tempo-value span { font-size: 16px; font-weight: 400; color: var(--on-surface-variant); }
+  input[type=range] { width: 100%; accent-color: var(--primary); }
+  .bpm-input { width: 80px; padding: 8px 10px; border-radius: 8px; border: 1px solid var(--outline); background: var(--surface); color: var(--on-surface); font: inherit; text-align: center; }
+
+  /* ---------- Device mockup ---------- */
+  .device {
+    border-radius: 28px; padding: 12px; background: #111; box-shadow: 0 10px 40px rgba(0,0,0,.25);
+  }
+  .screen { border-radius: 18px; overflow: hidden; background: var(--surface); }
+  .appbar { display: flex; align-items: center; gap: 12px; padding: 12px 16px; background: var(--surface-container); }
+  .appbar .title { font-weight: 600; flex: 1; }
+  .controls { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; padding: 10px 16px; border-bottom: 1px solid var(--outline-variant); background: var(--surface); }
+
+  .sheet { background: #FFFDFB; padding: 10px 16px; }
+  [data-theme="dark"] .sheet { background: #F3E9E3; }
+
+  /* ---------- Keyboard ---------- */
+  .keyboard { position: relative; height: 150px; display: flex; background: var(--surface-container-high); padding: 6px 6px 8px; user-select: none; }
+  .wkey {
+    flex: 1; background: var(--key-white); border: 1px solid #00000033; border-radius: 0 0 6px 6px;
+    margin: 0 1px; position: relative; cursor: pointer; display: flex; align-items: flex-end; justify-content: center;
+    font-size: 10px; color: #0007; padding-bottom: 6px; transition: background .08s;
+  }
+  .bkey {
+    position: absolute; top: 6px; height: 60%; background: var(--key-black); border-radius: 0 0 5px 5px;
+    z-index: 2; cursor: pointer; transition: background .08s;
+  }
+  .wkey.target, .bkey.target { background: var(--note-target); }
+  .wkey.correct, .bkey.correct { background: var(--note-correct); color: #fff; }
+  .wkey.wrong, .bkey.wrong { background: var(--note-wrong); color: #fff; }
+
+  .legend { display: flex; gap: 18px; flex-wrap: wrap; font-size: 13px; color: var(--on-surface-variant); }
+  .legend i { display: inline-block; width: 14px; height: 14px; border-radius: 4px; vertical-align: -2px; margin-right: 6px; }
+
+  /* ---------- Library ---------- */
+  .song { display: flex; align-items: center; gap: 14px; padding: 12px 16px; border-bottom: 1px solid var(--outline-variant); }
+  .song .ico { width: 44px; height: 44px; border-radius: 12px; background: var(--primary-container); color: var(--on-primary-container); display: grid; place-items: center; font-size: 20px; }
+  .song .meta { flex: 1; }
+  .song .meta small { color: var(--on-surface-variant); }
+  .badge { font-size: 11px; padding: 3px 8px; border-radius: 6px; background: var(--tertiary-container); color: var(--on-surface); }
+  .fab { position: absolute; right: 18px; bottom: 18px; border-radius: 16px; padding: 16px 20px; box-shadow: var(--shadow); }
+
+  .grid2 { display: grid; grid-template-columns: 1fr 1fr; gap: 24px; }
+  @media (max-width: 860px) { .grid2 { grid-template-columns: 1fr; } }
+
+  /* ---------- Result ---------- */
+  .score-ring { width: 120px; height: 120px; border-radius: 50%; display: grid; place-items: center;
+    background: conic-gradient(var(--primary) 0 87%, var(--surface-container-high) 87% 100%); }
+  .score-ring div { width: 96px; height: 96px; border-radius: 50%; background: var(--surface-container); display: grid; place-items: center; font-size: 26px; font-weight: 700; }
+  .stat { display: flex; justify-content: space-between; padding: 6px 0; font-size: 14px; }
+  .stat b.g { color: var(--note-correct); } .stat b.r { color: var(--note-wrong); } .stat b.o { color: var(--primary); }
+
+  pre.code { background: var(--surface-container-high); padding: 16px; border-radius: 12px; overflow: auto; font-size: 12.5px; line-height: 1.5; }
+</style>
+</head>
+<body>
+
+<header class="top">
+  <h1>🎹 Piano App – <span>Theme cam</span></h1>
+  <div class="row">
+    <div class="seg" id="themeSeg">
+      <button class="on" data-t="light">☀ Sáng</button>
+      <button data-t="dark">☾ Tối</button>
+    </div>
+  </div>
+</header>
+
+<main>
+
+  <!-- ===== 1. Palette ===== -->
+  <section>
+    <h2>1. Bảng màu</h2>
+    <p class="sub">Material 3, màu gốc <code>#FF7A00</code>. Bấm nút Sáng/Tối ở góc phải để xem cả hai chế độ.</p>
+    <div class="palette" id="palette"></div>
+  </section>
+
+  <!-- ===== 2. Note states ===== -->
+  <section>
+    <h2>2. Màu trạng thái nốt</h2>
+    <p class="sub">Dùng chung cho bàn phím ảo và sheet nhạc (yeu-cau 3.2).</p>
+    <div class="palette">
+      <div class="swatch" style="background:var(--note-target);color:#2E1500"><b>Cần bấm</b><code>--note-target</code></div>
+      <div class="swatch" style="background:var(--note-correct);color:#fff"><b>Bấm đúng</b><code>--note-correct</code></div>
+      <div class="swatch" style="background:var(--note-wrong);color:#fff"><b>Bấm sai</b><code>--note-wrong</code></div>
+      <div class="swatch" style="background:var(--cursor);color:var(--on-surface)"><b>Con trỏ sheet</b><code>--cursor</code></div>
+    </div>
+  </section>
+
+  <!-- ===== 3. Typography ===== -->
+  <section>
+    <h2>3. Chữ</h2>
+    <p class="sub">Roboto (mặc định Android), theo thang chữ Material 3.</p>
+    <div class="type-scale">
+      <div><small>Display Small 36</small><span style="font-size:36px">Little Life</span></div>
+      <div><small>Headline Small 24</small><span style="font-size:24px">Thư viện bài hát</span></div>
+      <div><small>Title Medium 16 / 500</small><span style="font-size:16px;font-weight:500">Canon in D – Pachelbel</span></div>
+      <div><small>Body Medium 14</small><span style="font-size:14px">Bấm đúng nốt để chuyển sang nốt tiếp theo.</span></div>
+      <div><small>Label Small 11 / 500</small><span style="font-size:11px;font-weight:500;letter-spacing:.5px">MUSICXML · 2 TAY · 84 BPM</span></div>
+    </div>
+  </section>
+
+  <!-- ===== 4. Components ===== -->
+  <section>
+    <h2>4. Thành phần giao diện</h2>
+    <p class="sub">Nút, chip, chọn chế độ, chọn tay, trạng thái MIDI.</p>
+    <div class="grid2">
+      <div class="card">
+        <p class="sub" style="margin-bottom:10px">Nút</p>
+        <div class="row">
+          <button class="btn btn-filled">▶ Bắt đầu</button>
+          <button class="btn btn-tonal">↻ Chơi lại</button>
+          <button class="btn btn-outline">＋ Thêm bài</button>
+          <button class="btn btn-text">Huỷ</button>
+          <button class="btn btn-filled btn-icon">⏸</button>
+        </div>
+        <p class="sub" style="margin:18px 0 10px">Chế độ chơi</p>
+        <div class="seg toggle">
+          <button class="on">Wait mode</button>
+          <button>Play mode</button>
+        </div>
+        <p class="sub" style="margin:18px 0 10px">Chọn tay</p>
+        <div class="seg toggle">
+          <button>🖐 Trái</button>
+          <button class="on">Cả hai</button>
+          <button>Phải 🖐</button>
+        </div>
+      </div>
+
+      <div class="card">
+        <p class="sub" style="margin-bottom:10px">Trạng thái kết nối MIDI</p>
+        <div class="row">
+          <span class="status"><span class="dot ok"></span>Đã kết nối · Roland FP-30X</span>
+          <span class="status"><span class="dot wait"></span>Đang kết nối lại…</span>
+          <span class="status"><span class="dot off"></span>Chưa kết nối</span>
+        </div>
+        <p class="sub" style="margin:18px 0 10px">Chip lọc</p>
+        <div class="row">
+          <span class="chip on">✓ MusicXML</span>
+          <span class="chip on">✓ MIDI</span>
+          <span class="chip">Yêu thích</span>
+          <span class="chip">Mới thêm</span>
+        </div>
+        <p class="sub" style="margin:18px 0 10px">Loop đoạn</p>
+        <div class="row">
+          <span class="chip on">🔁 Ô nhịp 5 → 8</span>
+          <button class="btn btn-text">Bỏ loop</button>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ===== 5. Tempo ===== -->
+  <section>
+    <h2>5. Điều chỉnh tempo</h2>
+    <p class="sub">BPM tuỳ ý, giới hạn 25%–150% BPM gốc, hiển thị cả BPM và %. Kéo thử thanh trượt.</p>
+    <div class="card tempo" style="max-width:520px">
+      <div class="row" style="justify-content:space-between">
+        <div class="tempo-value"><b id="bpmVal">90</b> BPM <span id="pctVal">(75%)</span></div>
+        <span class="sub" style="margin:0">Gốc: <b id="origBpm">120</b> BPM</span>
+      </div>
+      <input type="range" id="bpmRange" min="30" max="180" value="90">
+      <div class="row">
+        <button class="btn btn-tonal btn-icon" data-d="-5">−5</button>
+        <button class="btn btn-tonal btn-icon" data-d="-1">−1</button>
+        <input class="bpm-input" id="bpmInput" type="number" value="90">
+        <button class="btn btn-tonal btn-icon" data-d="1">+1</button>
+        <button class="btn btn-tonal btn-icon" data-d="5">+5</button>
+        <span style="flex:1"></span>
+        <button class="btn btn-text" id="resetBpm">↺ Gốc</button>
+      </div>
+      <div class="row">
+        <span class="chip" data-p="0.5">50%</span>
+        <span class="chip on" data-p="0.75">75%</span>
+        <span class="chip" data-p="1">100%</span>
+      </div>
+    </div>
+  </section>
+
+  <!-- ===== 6. Player screen ===== -->
+  <section>
+    <h2>6. Màn hình chơi (tablet ngang)</h2>
+    <p class="sub">Khuông đôi: khoá Sol cho tay phải, khoá Fa cho tay trái. Bấm phím trên bàn phím để thử: đúng là xanh, sai là đỏ. Đổi "Trái / Cả hai / Phải" để luyện từng tay; tay không luyện sẽ bị làm mờ. Với hợp âm, phải bấm đủ các nốt thì mới đi tiếp.</p>
+    <div class="device">
+      <div class="screen">
+        <div class="appbar">
+          <button class="btn btn-text btn-icon">←</button>
+          <div class="title">Ode to Joy – Beethoven</div>
+          <span class="status"><span class="dot ok"></span>Roland FP-30X</span>
+        </div>
+        <div class="controls">
+          <div class="seg toggle"><button class="on">Wait</button><button>Play</button></div>
+          <div class="seg toggle" id="handSeg"><button data-h="left">🖐 Trái</button><button data-h="both" class="on">Cả hai</button><button data-h="right">Phải 🖐</button></div>
+          <span class="chip on">♩ 90 BPM (75%)</span>
+          <span class="chip">🔁 Loop</span>
+          <span style="flex:1"></span>
+          <button class="btn btn-tonal btn-icon">↻</button>
+          <button class="btn btn-filled btn-icon">⏸</button>
+        </div>
+        <div class="sheet">
+          <svg id="staff" viewBox="0 0 1000 290" width="100%" height="290"></svg>
+        </div>
+        <div class="keyboard" id="keyboard"></div>
+      </div>
+    </div>
+    <div class="legend" style="margin-top:14px">
+      <span><i style="background:var(--note-target)"></i>Cần bấm</span>
+      <span><i style="background:var(--note-correct)"></i>Bấm đúng</span>
+      <span><i style="background:var(--note-wrong)"></i>Bấm sai</span>
+      <span id="stepInfo"></span>
+    </div>
+  </section>
+
+  <!-- ===== 7. Library + Result ===== -->
+  <section>
+    <h2>7. Thư viện bài và màn hình tổng kết</h2>
+    <p class="sub">Danh sách bài đã nhập, nút thêm bài (chọn file từ máy), và kết quả sau khi chơi ở Play mode.</p>
+    <div class="grid2">
+      <div class="device">
+        <div class="screen" style="position:relative;min-height:420px">
+          <div class="appbar">
+            <div class="title" style="font-size:20px">Thư viện</div>
+            <span class="status"><span class="dot off"></span>MIDI</span>
+          </div>
+          <div class="song"><div class="ico">♪</div><div class="meta">Ode to Joy<br><small>Beethoven · 4 phút trước</small></div><span class="badge">MusicXML</span></div>
+          <div class="song"><div class="ico">♫</div><div class="meta">Little Life<br><small>Cordelia · hôm qua</small></div><span class="badge">MXL</span></div>
+          <div class="song"><div class="ico">♪</div><div class="meta">Canon in D<br><small>Pachelbel · 3 ngày trước</small></div><span class="badge">MIDI</span></div>
+          <div class="song"><div class="ico">♫</div><div class="meta">River Flows in You<br><small>Yiruma · tuần trước</small></div><span class="badge">MusicXML</span></div>
+          <button class="btn btn-filled fab">＋ Thêm bài</button>
+        </div>
+      </div>
+      <div class="device">
+        <div class="screen" style="min-height:420px;padding:24px;display:flex;flex-direction:column;align-items:center;gap:18px">
+          <div style="font-size:20px;font-weight:600">Hoàn thành! 🎉</div>
+          <div class="score-ring"><div>87%</div></div>
+          <div class="card" style="width:100%">
+            <div class="stat"><span>Nốt đúng</span><b class="g">142 / 156</b></div>
+            <div class="stat"><span>Hoàn hảo (±80 ms)</span><b class="o">98</b></div>
+            <div class="stat"><span>Tốt (±200 ms)</span><b>44</b></div>
+            <div class="stat"><span>Sai / trượt</span><b class="r">14</b></div>
+          </div>
+          <div class="row"><button class="btn btn-tonal">↻ Chơi lại</button><button class="btn btn-filled">Bài tiếp ▶</button></div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ===== 8. Kotlin ===== -->
+  <section>
+    <h2>8. Mã màu cho Compose (Color.kt)</h2>
+    <p class="sub">Sinh tự động từ bảng màu ở trên, copy thẳng vào <code>ui/theme/Color.kt</code>.</p>
+    <pre class="code" id="kotlin"></pre>
+  </section>
+
+</main>
+
+<script>
+/* ---------- Theme toggle ---------- */
+const tokens = [
+  ["primary","on-primary"],["primary-container","on-primary-container"],
+  ["secondary","on-secondary"],["secondary-container","on-secondary-container"],
+  ["tertiary","on-tertiary"],["tertiary-container","on-surface"],
+  ["surface","on-surface"],["surface-container","on-surface"],
+  ["surface-container-high","on-surface"],["outline","surface"],
+  ["outline-variant","on-surface"],["error","on-error"],
+];
+function cssVar(n){ return getComputedStyle(document.documentElement).getPropertyValue("--"+n).trim(); }
+function renderPalette(){
+  document.getElementById("palette").innerHTML = tokens.map(([bg,fg]) =>
+    `<div class="swatch" style="background:var(--${bg});color:var(--${fg})"><b>${bg}</b><code>${cssVar(bg)}</code></div>`).join("");
+  renderKotlin();
+}
+function camel(s){ return s.replace(/-(\w)/g,(_,c)=>c.toUpperCase()); }
+function hexK(h){ return "Color(0xFF"+h.replace("#","").toUpperCase()+")"; }
+function renderKotlin(){
+  const names = ["primary","on-primary","primary-container","on-primary-container","secondary","on-secondary",
+    "secondary-container","on-secondary-container","tertiary","on-tertiary","tertiary-container","background",
+    "surface","surface-container","surface-container-high","on-surface","on-surface-variant","outline","outline-variant",
+    "error","on-error","note-target","note-correct","note-wrong"];
+  const root = document.documentElement, cur = root.getAttribute("data-theme");
+  const read = t => { if(t) root.setAttribute("data-theme",t); else root.removeAttribute("data-theme");
+    return Object.fromEntries(names.map(n=>[n,cssVar(n)])); };
+  const L = read(null), D = read("dark"); read(cur);
+  let out = "package com.example.pianoapp.ui.theme\n\nimport androidx.compose.ui.graphics.Color\n\n// Light\n";
+  names.forEach(n => out += `val ${camel(n)}Light = ${hexK(L[n])}\n`);
+  out += "\n// Dark\n";
+  names.forEach(n => out += `val ${camel(n)}Dark = ${hexK(D[n])}\n`);
+  document.getElementById("kotlin").textContent = out;
+}
+document.querySelectorAll("#themeSeg button").forEach(b => b.onclick = () => {
+  document.querySelectorAll("#themeSeg button").forEach(x=>x.classList.toggle("on", x===b));
+  if (b.dataset.t === "dark") document.documentElement.setAttribute("data-theme","dark");
+  else document.documentElement.removeAttribute("data-theme");
+  renderPalette();
+});
+
+/* ---------- Segmented toggles ---------- */
+document.querySelectorAll(".seg.toggle").forEach(seg => seg.querySelectorAll("button").forEach(b =>
+  b.onclick = () => seg.querySelectorAll("button").forEach(x=>x.classList.toggle("on", x===b))));
+
+/* ---------- Tempo ---------- */
+const orig = 120, minB = Math.round(orig*.25), maxB = Math.round(orig*1.5);
+const range = document.getElementById("bpmRange"), inp = document.getElementById("bpmInput");
+range.min = minB; range.max = maxB;
+function setBpm(v){
+  v = Math.max(minB, Math.min(maxB, Math.round(v)));
+  range.value = inp.value = v;
+  document.getElementById("bpmVal").textContent = v;
+  const pct = Math.round(v/orig*100);
+  document.getElementById("pctVal").textContent = `(${pct}%)`;
+  document.querySelectorAll("[data-p]").forEach(c => c.classList.toggle("on", Math.round(c.dataset.p*100)===pct));
+}
+range.oninput = () => setBpm(+range.value);
+inp.onchange = () => setBpm(+inp.value);
+document.querySelectorAll("[data-d]").forEach(b => b.onclick = () => setBpm(+range.value + +b.dataset.d));
+document.querySelectorAll("[data-p]").forEach(c => c.onclick = () => setBpm(orig * c.dataset.p));
+document.getElementById("resetBpm").onclick = () => setBpm(orig);
+
+/* ---------- Bài mẫu: Ode to Joy, 2 tay ---------- */
+// Tay phải (khoá Sol): E E F G | G F E D | C C D E | E D D
+const RH = [64,64,65,67, 67,65,64,62, 60,60,62,64, 64,62,62];
+// Tay trái (khoá Fa): hợp âm 2 nốt, nốt tròn ở đầu mỗi ô nhịp
+const LH = { 0:[48,55], 4:[43,50], 8:[48,55], 12:[43,50] };   // C3+G3 | G2+D3 | C3+G3 | G2+D3
+
+const names = ["C","C#","D","D#","E","F","F#","G","G#","A","A#","B"];
+const DIA = [0,0,1,1,2,3,3,4,4,5,5,6];
+const dia = m => (Math.floor(m/12)-1)*7 + DIA[m%12];
+const noteName = m => names[m%12] + (Math.floor(m/12)-1);
+
+let hand = "both", steps = [], cur = 0;
+const pressed = new Set();          // nốt đã bấm đúng trong step hiện tại
+const noteStates = {};               // "R3-65" -> correct | wrong
+
+function buildSteps(){
+  steps = [];
+  RH.forEach((p,i) => {
+    const notes = [];
+    if (hand !== "left") notes.push({p, h:"R", i});
+    if (hand !== "right" && LH[i]) LH[i].forEach(q => notes.push({p:q, h:"L", i}));
+    if (notes.length) steps.push({i, notes});
+  });
+  cur = 0; pressed.clear();
+  for (const k in noteStates) delete noteStates[k];
+}
+
+/* ---------- Vẽ khuông đôi ---------- */
+const staff = document.getElementById("staff");
+const T_TOP = 40, B_TOP = 180, GAP = 14;
+const T_BOTTOM = T_TOP + 4*GAP, B_BOTTOM = B_TOP + 4*GAP;
+const T_REF = dia(64), B_REF = dia(43);         // dòng kẻ dưới cùng: E4 (khoá Sol), G2 (khoá Fa)
+const xOf = i => 150 + i*53 + Math.floor(i/4)*14;
+
+function noteY(p, h){ return h==="R" ? T_BOTTOM - (dia(p)-T_REF)*GAP/2 : B_BOTTOM - (dia(p)-B_REF)*GAP/2; }
+
+function drawNote(p, h, i, whole){
+  const x = xOf(i), y = noteY(p, h);
+  const active = steps[cur] && steps[cur].i === i && steps[cur].notes.some(n => n.p===p && n.h===h);
+  const practiced = hand==="both" || (hand==="right" && h==="R") || (hand==="left" && h==="L");
+  const st = noteStates[`${h}${i}-${p}`];
+  const col = st==="correct" ? "var(--note-correct)" : st==="wrong" ? "var(--note-wrong)" : active ? "var(--primary)" : "#222";
+  let s = `<g opacity="${practiced ? 1 : .28}">`;
+  // dòng kẻ phụ
+  const ref = h==="R" ? T_REF : B_REF, bottom = h==="R" ? T_BOTTOM : B_BOTTOM;
+  for (let d = ref-2; d >= dia(p); d -= 2) s += `<line x1="${x-14}" x2="${x+14}" y1="${bottom-(d-ref)*GAP/2}" y2="${bottom-(d-ref)*GAP/2}" stroke="#222" stroke-width="1.4"/>`;
+  for (let d = ref+10; d <= dia(p); d += 2) s += `<line x1="${x-14}" x2="${x+14}" y1="${bottom-(d-ref)*GAP/2}" y2="${bottom-(d-ref)*GAP/2}" stroke="#222" stroke-width="1.4"/>`;
+  if (whole) {
+    s += `<ellipse cx="${x}" cy="${y}" rx="9" ry="6" fill="none" stroke="${col}" stroke-width="3"/>`;
+  } else {
+    s += `<ellipse cx="${x}" cy="${y}" rx="8" ry="6" transform="rotate(-20 ${x} ${y})" fill="${col}"/>`;
+    const up = dia(p) - T_REF < 4;
+    s += up ? `<line x1="${x+7}" x2="${x+7}" y1="${y}" y2="${y-38}" stroke="${col}" stroke-width="1.6"/>`
+            : `<line x1="${x-7}" x2="${x-7}" y1="${y}" y2="${y+38}" stroke="${col}" stroke-width="1.6"/>`;
+  }
+  return s + "</g>";
+}
+
+function drawStaff(){
+  let s = "";
+  for (let i=0;i<5;i++) {
+    s += `<line x1="40" x2="980" y1="${T_TOP+i*GAP}" y2="${T_TOP+i*GAP}" stroke="#2228" stroke-width="1.2"/>`;
+    s += `<line x1="40" x2="980" y1="${B_TOP+i*GAP}" y2="${B_TOP+i*GAP}" stroke="#2228" stroke-width="1.2"/>`;
+  }
+  // ngoặc nối 2 khuông + vạch đầu
+  s += `<path d="M30 ${T_TOP} Q18 ${(T_TOP+B_BOTTOM)/4+T_TOP/2} 26 ${(T_TOP+B_BOTTOM)/2} Q18 ${(T_TOP+B_BOTTOM)*3/4-T_TOP/2+20} 30 ${B_BOTTOM}" fill="none" stroke="#222" stroke-width="4"/>`;
+  s += `<line x1="40" x2="40" y1="${T_TOP}" y2="${B_BOTTOM}" stroke="#222" stroke-width="1.4"/>`;
+  // khoá + nhịp
+  s += `<text x="46" y="${T_BOTTOM+10}" font-size="78" fill="#222">𝄞</text>`;
+  s += `<text x="48" y="${B_TOP+38}" font-size="52" fill="#222">𝄢</text>`;
+  [T_TOP, B_TOP].forEach(t => s += `<text x="104" y="${t+GAP*2-2}" font-size="26" font-weight="700" fill="#222">4</text><text x="104" y="${t+GAP*4-2}" font-size="26" font-weight="700" fill="#222">4</text>`);
+  // nhãn tay
+  s += `<text x="985" y="${T_TOP-12}" font-size="12" text-anchor="end" fill="#8a7468">Tay phải</text>`;
+  s += `<text x="985" y="${B_TOP-12}" font-size="12" text-anchor="end" fill="#8a7468">Tay trái</text>`;
+  // vạch nhịp
+  [4,8,12].forEach(i => { const x = xOf(i)-24; s += `<line x1="${x}" x2="${x}" y1="${T_TOP}" y2="${B_BOTTOM}" stroke="#2228"/>`; });
+  s += `<line x1="976" x2="976" y1="${T_TOP}" y2="${B_BOTTOM}" stroke="#222" stroke-width="3"/>`;
+  // con trỏ (phủ cả 2 khuông)
+  if (steps[cur]) { const x = xOf(steps[cur].i); s += `<rect x="${x-20}" y="${T_TOP-26}" width="40" height="${B_BOTTOM-T_TOP+52}" rx="8" fill="var(--cursor)"/>`; }
+  // nốt
+  RH.forEach((p,i) => s += drawNote(p, "R", i, false));
+  Object.entries(LH).forEach(([i, ps]) => ps.forEach(p => s += drawNote(p, "L", +i, true)));
+  staff.innerHTML = s;
+}
+
+/* ---------- Bàn phím ảo C2..B5 ---------- */
+const kb = document.getElementById("keyboard");
+const startMidi = 36, endMidi = 83;
+const whites = [], keyEls = {};
+for (let m=startMidi; m<=endMidi; m++) if (!names[m%12].includes("#")) whites.push(m);
+whites.forEach(m => {
+  const k = document.createElement("div");
+  k.className = "wkey"; k.textContent = names[m%12]==="C" ? noteName(m) : "";
+  k.dataset.m = m; kb.appendChild(k); keyEls[m] = k; bindKey(k);
+});
+function placeBlacks(){
+  kb.querySelectorAll(".bkey").forEach(e=>e.remove());
+  const W = kb.clientWidth - 12, w = W / whites.length;
+  for (let m=startMidi; m<=endMidi; m++) {
+    if (!names[m%12].includes("#")) continue;
+    const idx = whites.indexOf(m-1);
+    const b = document.createElement("div");
+    b.className = "bkey"; b.dataset.m = m;
+    b.style.left = (6 + (idx+1)*w - w*0.32) + "px"; b.style.width = (w*0.64) + "px";
+    kb.appendChild(b); keyEls[m] = b; bindKey(b);
+  }
+  refreshKeys();
+}
+function bindKey(el){ el.onpointerdown = e => { e.stopPropagation(); press(+el.dataset.m); }; }
+
+function refreshKeys(){
+  Object.values(keyEls).forEach(k => k.classList.remove("target","correct"));
+  const st = steps[cur];
+  if (st) st.notes.forEach(n => keyEls[n.p]?.classList.add(pressed.has(n.p) ? "correct" : "target"));
+  const label = { both:"cả hai tay", left:"tay trái", right:"tay phải" }[hand];
+  document.getElementById("stepInfo").textContent = st
+    ? `Luyện ${label} · bước ${cur+1}/${steps.length} · cần bấm: ${st.notes.map(n => noteName(n.p) + (n.h==="L" ? " (T)" : " (P)")).join(" + ")}`
+    : "Xong bài! Bấm phím bất kỳ để chơi lại.";
+}
+function flashWrong(m){
+  const k = keyEls[m]; if (!k) return;
+  k.classList.add("wrong");
+  setTimeout(() => k.classList.remove("wrong"), 320);
+}
+function press(m){
+  const st = steps[cur];
+  if (!st) { buildSteps(); drawStaff(); refreshKeys(); return; }
+  const target = st.notes.filter(n => n.p === m);
+  if (target.length) {
+    pressed.add(m);
+    target.forEach(n => noteStates[`${n.h}${n.i}-${n.p}`] = "correct");
+    if (st.notes.every(n => pressed.has(n.p))) {
+      refreshKeys(); drawStaff();
+      setTimeout(() => { cur++; pressed.clear(); refreshKeys(); drawStaff(); }, 220);
+      return;
+    }
+  } else {
+    st.notes.filter(n => !pressed.has(n.p)).forEach(n => noteStates[`${n.h}${n.i}-${n.p}`] = "wrong");
+    flashWrong(m);
+  }
+  refreshKeys(); drawStaff();
+}
+
+document.querySelectorAll("#handSeg button").forEach(b => b.addEventListener("click", () => {
+  hand = b.dataset.h; buildSteps(); drawStaff(); refreshKeys();
+}));
+window.addEventListener("resize", placeBlacks);
+
+renderPalette();
+setBpm(90);
+buildSteps();
+drawStaff();
+placeBlacks();
+</script>
+</body>
+</html>

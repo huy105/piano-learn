@@ -1,0 +1,272 @@
+package com.example.pianoapp.ui.player
+
+import androidx.compose.foundation.background
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.filled.Pause
+import androidx.compose.material.icons.filled.PlayArrow
+import androidx.compose.material.icons.filled.Refresh
+import androidx.compose.material.icons.filled.Repeat
+import androidx.compose.material.icons.filled.Speed
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.FilledIconButton
+import androidx.compose.material3.FilledTonalIconButton
+import androidx.compose.material3.FilterChip
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.SegmentedButton
+import androidx.compose.material3.SegmentedButtonDefaults
+import androidx.compose.material3.SingleChoiceSegmentedButtonRow
+import androidx.compose.material3.Text
+import androidx.compose.material3.TopAppBar
+import androidx.compose.material3.TopAppBarDefaults
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.example.pianoapp.AppContainer
+import com.example.pianoapp.engine.Grade
+import com.example.pianoapp.engine.PracticeMode
+import com.example.pianoapp.engine.PracticeState
+import com.example.pianoapp.score.model.Hand
+import com.example.pianoapp.score.model.HandSelection
+import com.example.pianoapp.ui.common.MidiStatusChip
+import com.example.pianoapp.ui.common.rememberViewModel
+import com.example.pianoapp.ui.theme.LocalNoteColors
+
+/**
+ * Màn hình chơi (bố cục theo theme-preview.html, phần 6):
+ * thanh trên → thanh điều khiển → sheet khuông đôi → bàn phím ảo → dòng gợi ý.
+ */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun PlayerScreen(container: AppContainer, songId: Long, onBack: () -> Unit, onOpenMidi: () -> Unit) {
+    val vm = rememberViewModel(key = "player-$songId") { PlayerViewModel(songId, container.repository, container.midi) }
+    val ui by vm.ui.collectAsStateWithLifecycle()
+    val midiState by container.midi.state.collectAsStateWithLifecycle()
+    val noteColors = LocalNoteColors.current
+    var showTempo by remember { mutableStateOf(false) }
+    var showLoop by remember { mutableStateOf(false) }
+
+    Column(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.surface)) {
+        TopAppBar(
+            title = { Text(ui.title, maxLines = 1, overflow = TextOverflow.Ellipsis, fontWeight = FontWeight.SemiBold) },
+            navigationIcon = { IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Filled.ArrowBack, "Quay lại") } },
+            actions = { MidiStatusChip(midiState, onOpenMidi, Modifier.padding(end = 12.dp)) },
+            colors = TopAppBarDefaults.topAppBarColors(containerColor = MaterialTheme.colorScheme.surfaceContainer),
+        )
+
+        when {
+            ui.loading -> Box(Modifier.fillMaxSize(), Alignment.Center) { CircularProgressIndicator() }
+            ui.error != null && ui.musicXml == null -> ErrorBox(ui.error!!)
+            else -> {
+                Controls(
+                    ui = ui,
+                    onMode = vm::setMode,
+                    onHands = vm::setHands,
+                    onTempo = { showTempo = true },
+                    onLoop = { showLoop = true },
+                    onRestart = vm::restart,
+                    onTogglePlay = vm::togglePlay,
+                )
+                HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+
+                val p = ui.practice
+                // Màu nốt trên sheet: đúng = xanh; khi đang bấm sai thì các nốt còn thiếu tô đỏ
+                val sheetColors = buildMap<Int, Color> {
+                    if (p.wrongPitches.isNotEmpty()) (p.targetPitches - p.correctPitches).forEach { put(it, noteColors.wrong) }
+                    p.correctPitches.forEach { put(it, noteColors.correct) }
+                }
+
+                Box(Modifier.weight(1f).fillMaxWidth().background(Color(0xFFFFFDFB))) {
+                    ui.musicXml?.let { xml ->
+                        SheetView(
+                            musicXml = xml,
+                            cursorIndex = p.cursorIndex,
+                            noteColors = sheetColors,
+                            dimmedStaves = ui.dimmedStaves,
+                            correctColor = noteColors.correct,
+                            cursorColor = MaterialTheme.colorScheme.primary,
+                            resetKey = ui.resetKey,
+                            onLoaded = vm::onSheetLoaded,
+                            onError = vm::onSheetError,
+                            modifier = Modifier.fillMaxSize(),
+                        )
+                    }
+                    if (ui.mode == PracticeMode.PLAY && !ui.started) {
+                        Text(
+                            "Bấm ▶ để bắt đầu",
+                            Modifier.align(Alignment.TopCenter).padding(8.dp)
+                                .background(MaterialTheme.colorScheme.primaryContainer, MaterialTheme.shapes.small)
+                                .padding(horizontal = 12.dp, vertical = 6.dp),
+                            color = MaterialTheme.colorScheme.onPrimaryContainer,
+                        )
+                    }
+                    if (ui.error != null) {
+                        Text(ui.error!!, Modifier.align(Alignment.BottomCenter).padding(8.dp), color = MaterialTheme.colorScheme.error)
+                    }
+                }
+
+                VirtualKeyboard(
+                    range = ui.keyRange,
+                    targets = p.targetPitches,
+                    correct = p.correctPitches,
+                    wrong = p.wrongPitches,
+                    held = p.heldPitches,
+                    onNoteOn = { vm.onVirtualNote(it, true) },
+                    onNoteOff = { vm.onVirtualNote(it, false) },
+                    modifier = Modifier.fillMaxWidth().height(150.dp),
+                )
+                HintLine(ui.hands, p, ui.mode, Modifier.navigationBarsPadding())
+            }
+        }
+    }
+
+    if (showTempo) {
+        TempoSheet(
+            tempo = ui.tempo,
+            onSetBpm = vm::setBpm,
+            onAdjust = vm::adjustBpm,
+            onSetRatio = vm::setRatio,
+            onReset = vm::resetTempo,
+            onDismiss = { showTempo = false },
+        )
+    }
+    if (showLoop) {
+        LoopDialog(
+            measureCount = ui.measureCount,
+            current = ui.loop,
+            currentMeasure = ui.practice.currentStep?.measureIndex ?: 0,
+            onApply = { vm.setLoop(it); showLoop = false },
+            onDismiss = { showLoop = false },
+        )
+    }
+    ui.result?.let { stats ->
+        ResultDialog(stats, ui.mode, onReplay = { vm.dismissResult(); vm.restart() }, onDismiss = vm::dismissResult)
+    }
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun Controls(
+    ui: PlayerUiState,
+    onMode: (PracticeMode) -> Unit,
+    onHands: (HandSelection) -> Unit,
+    onTempo: () -> Unit,
+    onLoop: () -> Unit,
+    onRestart: () -> Unit,
+    onTogglePlay: () -> Unit,
+) {
+    Row(
+        Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(horizontal = 16.dp, vertical = 8.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(10.dp),
+    ) {
+        val modes = listOf(PracticeMode.WAIT to "Wait", PracticeMode.PLAY to "Play")
+        SingleChoiceSegmentedButtonRow {
+            modes.forEachIndexed { i, (mode, label) ->
+                SegmentedButton(
+                    selected = ui.mode == mode,
+                    onClick = { onMode(mode) },
+                    shape = SegmentedButtonDefaults.itemShape(i, modes.size),
+                ) { Text(label) }
+            }
+        }
+        val hands = listOf(HandSelection.LEFT to "Trái", HandSelection.BOTH to "Cả hai", HandSelection.RIGHT to "Phải")
+        SingleChoiceSegmentedButtonRow {
+            hands.forEachIndexed { i, (h, label) ->
+                SegmentedButton(
+                    selected = ui.hands == h,
+                    onClick = { onHands(h) },
+                    shape = SegmentedButtonDefaults.itemShape(i, hands.size),
+                ) { Text(label) }
+            }
+        }
+        FilterChip(
+            selected = true,
+            onClick = onTempo,
+            label = { Text(ui.tempo.label) },
+            leadingIcon = { Icon(Icons.Default.Speed, null) },
+        )
+        FilterChip(
+            selected = ui.loop != null,
+            onClick = onLoop,
+            label = { Text(ui.loop?.let { "Ô ${it.startMeasure + 1} → ${it.endMeasure + 1}" } ?: "Loop") },
+            leadingIcon = { Icon(Icons.Default.Repeat, null) },
+        )
+        Spacer(Modifier.width(8.dp))
+        FilledTonalIconButton(onClick = onRestart) { Icon(Icons.Default.Refresh, "Chơi lại") }
+        if (ui.mode == PracticeMode.PLAY) {
+            FilledIconButton(onClick = onTogglePlay) {
+                Icon(if (ui.playing) Icons.Default.Pause else Icons.Default.PlayArrow, if (ui.playing) "Tạm dừng" else "Bắt đầu")
+            }
+        }
+    }
+}
+
+/** Dòng gợi ý: tay đang luyện, bước hiện tại / tổng, nốt cần bấm kèm tay. */
+@Composable
+private fun HintLine(hands: HandSelection, p: PracticeState, mode: PracticeMode, modifier: Modifier = Modifier) {
+    val handLabel = when (hands) {
+        HandSelection.BOTH -> "cả hai tay"
+        HandSelection.LEFT -> "tay trái"
+        HandSelection.RIGHT -> "tay phải"
+    }
+    val step = p.currentStep
+    val text = when {
+        p.finished -> "Xong bài!"
+        step == null -> "Bài không có nốt nào cho $handLabel"
+        else -> {
+            val notes = step.notes.sortedByDescending { it.pitch }
+                .joinToString(" + ") { noteName(it.pitch) + if (it.hand == Hand.LEFT) " (T)" else " (P)" }
+            "Luyện $handLabel · bước ${p.stepIndex + 1}/${p.stepCount} · cần bấm: $notes"
+        }
+    }
+    Row(
+        modifier.fillMaxWidth().background(MaterialTheme.colorScheme.surfaceContainer).padding(horizontal = 16.dp, vertical = 8.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Text(text, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.weight(1f))
+        if (mode == PracticeMode.PLAY) {
+            p.lastGrade?.let {
+                Text(
+                    if (it == Grade.PERFECT) "Hoàn hảo!" else "Tốt",
+                    color = if (it == Grade.PERFECT) MaterialTheme.colorScheme.primary else LocalNoteColors.current.correct,
+                    fontWeight = FontWeight.Bold,
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun ErrorBox(message: String) {
+    Box(Modifier.fillMaxSize().padding(32.dp), Alignment.Center) {
+        Text(message, color = MaterialTheme.colorScheme.error, textAlign = TextAlign.Center)
+    }
+}
