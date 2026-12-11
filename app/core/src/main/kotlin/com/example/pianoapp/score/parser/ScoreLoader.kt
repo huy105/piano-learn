@@ -53,6 +53,13 @@ class ScoreLoader(newParser: () -> XmlPullParser) {
         val format = ScoreFormat.fromFileName(fileName) ?: ScoreFormat.sniff(bytes)
             ?: throw ScoreParseException("Định dạng không hỗ trợ. Chỉ nhận .mxl, .musicxml, .xml, .mid, .midi")
 
+        if (format != ScoreFormat.MIDI && format != ScoreFormat.MXL && looksLikeHtml(bytes)) {
+            throw ScoreParseException(
+                "Đây là trang web (HTML), không phải file MusicXML. Trên GitHub hãy mở file rồi bấm nút " +
+                    "\"Download raw file\" (biểu tượng tải xuống) hoặc \"Raw\", đừng bấm giữ vào tên file để tải.",
+            )
+        }
+
         val xml = when (format) {
             ScoreFormat.MUSICXML -> ScoreFormat.decodeText(bytes)
             ScoreFormat.MXL -> ScoreFormat.decodeText(MxlUnzipper.extractMainXml(bytes))
@@ -62,6 +69,12 @@ class ScoreLoader(newParser: () -> XmlPullParser) {
             )
         }
         return LoadedScore(xmlParser.parse(stripDoctype(xml)), xml, format)
+    }
+
+    /** File tải nhầm trang web: bắt đầu bằng <!DOCTYPE html> hoặc <html. */
+    private fun looksLikeHtml(bytes: ByteArray): Boolean {
+        val head = ScoreFormat.decodeText(bytes.copyOf(minOf(bytes.size, 1024))).trimStart().lowercase()
+        return head.startsWith("<!doctype html") || head.startsWith("<html")
     }
 
     /** Bỏ <!DOCTYPE ...> để XmlPullParser không cố đọc DTD bên ngoài. */

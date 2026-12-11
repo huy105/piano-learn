@@ -30,7 +30,9 @@ class MusicXmlParser(private val newParser: () -> XmlPullParser) {
         } catch (e: ScoreParseException) {
             throw e
         } catch (e: Exception) {
-            throw ScoreParseException("File MusicXML bị hỏng hoặc không đúng định dạng", e)
+            // Kèm chi tiết (thường có số dòng / cột) để biết file hỏng ở đâu
+            val detail = (e.message ?: e.javaClass.simpleName).lineSequence().first().take(160)
+            throw ScoreParseException("File MusicXML bị hỏng hoặc không đúng định dạng ($detail)", e)
         }
         return parse(root)
     }

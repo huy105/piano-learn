@@ -105,6 +105,22 @@ class MusicXmlParserTest {
         assertEquals(ScoreFormat.MIDI, loader.load(midi, "song.mid.txt").format)
     }
 
+    @Test fun `github web page saved as musicxml gets a helpful error`() {
+        // Bấm giữ tên file trên GitHub rồi "tải xuống liên kết" sẽ lưu trang HTML với tên .musicxml
+        val html = "<!DOCTYPE html>\n<html lang=\"en\"><head><title>piano-learn</title></head><body>...</body></html>"
+        for (name in listOf("LittleLife.musicxml", "LittleLife.musicxml.txt", "LittleLife.xml")) {
+            val e = assertThrows(ScoreParseException::class.java) { TestData.loader().load(html.toByteArray(), name) }
+            assertTrue(name, e.message!!.startsWith("Đây là trang web (HTML)"))
+        }
+    }
+
+    @Test fun `parse errors include where the file is broken`() {
+        val e = assertThrows(ScoreParseException::class.java) {
+            TestData.loader().load("<score-partwise><part id=\"P1\"><measure></part>".toByteArray(), "x.musicxml")
+        }
+        assertTrue(e.message, e.message!!.startsWith("File MusicXML bị hỏng hoặc không đúng định dạng ("))
+    }
+
     @Test fun `broken and unsupported files give readable errors`() {
         val loader = TestData.loader()
         assertThrows(ScoreParseException::class.java) { loader.load("<score-partwise><part".toByteArray(), "x.xml") }
