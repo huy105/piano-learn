@@ -91,6 +91,20 @@ class MusicXmlParserTest {
         assertEquals(7, loaded.score.notes.size)
     }
 
+    @Test fun `files renamed by phone downloads are detected by content`() {
+        // Tải từ GitHub trên điện thoại: trình duyệt có thể thêm .txt hoặc bỏ đuôi file
+        val loader = TestData.loader()
+        val xml = TestData.TWO_HANDS_XML.toByteArray()
+        for (name in listOf("ode.musicxml.txt", "ode.txt", "download", "ode (1).musicxml")) {
+            val loaded = loader.load(xml, name)
+            assertEquals(name, ScoreFormat.MUSICXML, loaded.format)
+            assertEquals(name, 7, loaded.score.notes.size)
+        }
+        // File MIDI bị đổi đuôi .txt vẫn nhận ra nhờ chữ ký "MThd"
+        val midi = TestData.midiFile(480, TestData.track(0 to TestData.on(60), 480 to TestData.off(60)))
+        assertEquals(ScoreFormat.MIDI, loader.load(midi, "song.mid.txt").format)
+    }
+
     @Test fun `broken and unsupported files give readable errors`() {
         val loader = TestData.loader()
         assertThrows(ScoreParseException::class.java) { loader.load("<score-partwise><part".toByteArray(), "x.xml") }

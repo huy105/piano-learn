@@ -87,19 +87,13 @@ class SongRepository(
         private const val MAX_FILE_BYTES = 20 * 1024 * 1024
 
         /**
-         * MIME cho trình chọn file. Nhiều trình quản lý file báo .musicxml / .mxl là
-         * octet-stream hoặc zip nên phải nhận cả hai; định dạng thật được kiểm tra khi parse.
+         * Trình chọn file hiện mọi loại file. Định dạng thật được kiểm tra khi đọc (theo đuôi file,
+         * rồi theo nội dung), sai thì báo lỗi rõ ràng.
+         *
+         * Không lọc theo MIME vì MIME của .musicxml / .mxl rất lộn xộn: tải từ GitHub trên điện thoại
+         * thì file là text/plain (có khi thành "x.musicxml.txt"), Zalo / Drive hay báo octet-stream,
+         * nên lọc theo danh sách MIME làm file bị mờ, không chọn được.
          */
-        val PICKER_MIME_TYPES = arrayOf(
-            "application/vnd.recordare.musicxml+xml",
-            "application/vnd.recordare.musicxml",
-            "text/xml",
-            "application/xml",
-            "audio/midi",
-            "audio/x-midi",
-            "audio/mid",
-            "application/zip",
-            "application/octet-stream",
-        )
+        val PICKER_MIME_TYPES = arrayOf("*/*")
     }
 }
