@@ -3,6 +3,7 @@ package com.example.pianoapp.data
 import android.content.Context
 import androidx.datastore.preferences.core.booleanPreferencesKey
 import androidx.datastore.preferences.core.edit
+import androidx.datastore.preferences.core.intPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
 import kotlinx.coroutines.flow.Flow
@@ -42,6 +43,13 @@ class SettingsStore(private val context: Context) {
     /** Hiện số ngón tay trên sheet (mặc định bật). Áp dụng cho mọi bài. */
     val showFingerings: Flow<Boolean> = context.dataStore.data.map { it[KEY_FINGERINGS] ?: true }
 
+    /** Khoảng thời gian (ms) cho phép giữa các nốt của hợp âm; 0 = không kiểm tra. Áp dụng cho mọi bài. */
+    val chordWindowMs: Flow<Int> = context.dataStore.data.map { it[KEY_CHORD_WINDOW] ?: com.example.pianoapp.engine.ChordTiming.DEFAULT_MS }
+
+    suspend fun setChordWindowMs(ms: Int) {
+        context.dataStore.edit { it[KEY_CHORD_WINDOW] = ms }
+    }
+
     suspend fun setShowMeasureNumbers(show: Boolean) {
         context.dataStore.edit { it[KEY_MEASURE_NUMBERS] = show }
     }
@@ -55,5 +63,6 @@ class SettingsStore(private val context: Context) {
         val KEY_NAME = stringPreferencesKey("midi_device_name")
         val KEY_MEASURE_NUMBERS = booleanPreferencesKey("show_measure_numbers")
         val KEY_FINGERINGS = booleanPreferencesKey("show_fingerings")
+        val KEY_CHORD_WINDOW = intPreferencesKey("chord_window_ms")
     }
 }

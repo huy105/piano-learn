@@ -21,6 +21,7 @@ import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.Repeat
 import androidx.compose.material.icons.filled.Speed
+import androidx.compose.material.icons.filled.Timer
 import androidx.compose.material.icons.filled.Visibility
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.DropdownMenu
@@ -34,6 +35,7 @@ import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.RadioButton
 import androidx.compose.material3.SegmentedButton
 import androidx.compose.material3.SegmentedButtonDefaults
 import androidx.compose.material3.SingleChoiceSegmentedButtonRow
@@ -41,6 +43,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -48,12 +51,14 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.example.pianoapp.AppContainer
+import com.example.pianoapp.engine.ChordTiming
 import com.example.pianoapp.engine.Grade
 import com.example.pianoapp.engine.PracticeMode
 import com.example.pianoapp.engine.PracticeState
@@ -77,6 +82,13 @@ fun PlayerScreen(container: AppContainer, songId: Long, onBack: () -> Unit, onOp
     var showTempo by remember { mutableStateOf(false) }
     var showLoop by remember { mutableStateOf(false) }
 
+    // Giữ màn hình sáng khi đang ở màn hình chơi: đang tập thì tay ở trên đàn, không chạm vào điện thoại
+    val view = LocalView.current
+    DisposableEffect(view) {
+        view.keepScreenOn = true
+        onDispose { view.keepScreenOn = false }
+    }
+
     Column(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.surface)) {
         TopAppBar(
             title = { Text(ui.title, maxLines = 1, overflow = TextOverflow.Ellipsis, fontWeight = FontWeight.SemiBold) },
@@ -99,13 +111,14 @@ fun PlayerScreen(container: AppContainer, songId: Long, onBack: () -> Unit, onOp
                     onTogglePlay = vm::togglePlay,
                     onShowMeasureNumbers = vm::setShowMeasureNumbers,
                     onShowFingerings = vm::setShowFingerings,
+                    onChordWindow = vm::setChordWindowMs,
                 )
                 HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
 
                 val p = ui.practice
                 // Màu nốt trên sheet: đúng = xanh; khi đang bấm sai thì các nốt còn thiếu tô đỏ
                 val sheetColors = buildMap<Int, Color> {
-                    if (p.wrongPitches.isNotEmpty()) (p.targetPitches - p.correctPitches).forEach { put(it, noteColors.wrong) }
+                    if (p.wrongPitches.isNotEmpty() || p.chordLate) (p.targetPitches - p.correctPitches).forEach { put(it, noteColors.wrong) }
                     p.correctPitches.forEach { put(it, noteColors.correct) }
                 }
 
@@ -191,6 +204,7 @@ private fun Controls(
     onTogglePlay: () -> Unit,
     onShowMeasureNumbers: (Boolean) -> Unit,
     onShowFingerings: (Boolean) -> Unit,
+    onChordWindow: (Int) -> Unit,
 ) {
     Row(
         Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(horizontal = 16.dp, vertical = 8.dp),
@@ -235,6 +249,7 @@ private fun Controls(
             onShowMeasureNumbers = onShowMeasureNumbers,
             onShowFingerings = onShowFingerings,
         )
+        ChordMenu(ui.chordWindowMs, onChordWindow)
         Spacer(Modifier.width(8.dp))
         FilledTonalIconButton(onClick = onRestart) { Icon(Icons.Default.Refresh, "Chơi lại") }
         if (ui.mode == PracticeMode.PLAY) {
@@ -276,6 +291,42 @@ private fun DisplayMenu(
     }
 }
 
+/** Nút "Hợp âm": chọn mức kiểm tra các nốt của hợp âm có được đánh cùng lúc không. */
+@Composable
+private fun ChordMenu(windowMs: Int, onSelect: (Int) -> Unit) {
+    var open by remember { mutableStateOf(false) }
+    Box {
+        FilterChip(
+            selected = windowMs > 0,
+            onClick = { open = true },
+            label = { Text(if (windowMs > 0) "Hợp âm ≤ $windowMs ms" else "Hợp âm: tắt") },
+            leadingIcon = { Icon(Icons.Default.Timer, null) },
+        )
+        DropdownMenu(expanded = open, onDismissRequest = { open = false }) {
+            Text(
+                "Các nốt của hợp âm phải đánh cùng lúc",
+                Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
+                style = MaterialTheme.typography.labelLarge,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+            ChordTiming.OPTIONS_MS.forEach { ms ->
+                DropdownMenuItem(
+                    text = { Text(chordOptionLabel(ms)) },
+                    leadingIcon = { RadioButton(selected = ms == windowMs, onClick = null) },
+                    onClick = { onSelect(ms); open = false },
+                )
+            }
+        }
+    }
+}
+
+private fun chordOptionLabel(ms: Int) = when (ms) {
+    0 -> "Tắt (đánh lần lượt cũng được)"
+    100 -> "Chặt: trong 100 ms"
+    200 -> "Vừa: trong 200 ms"
+    else -> "Dễ: trong $ms ms"
+}
+
 /** Dòng gợi ý: tay đang luyện, bước hiện tại / tổng, nốt cần bấm kèm tay. */
 @Composable
 private fun HintLine(hands: HandSelection, p: PracticeState, mode: PracticeMode, modifier: Modifier = Modifier) {
@@ -294,11 +345,21 @@ private fun HintLine(hands: HandSelection, p: PracticeState, mode: PracticeMode,
             "Luyện $handLabel · bước ${p.stepIndex + 1}/${p.stepCount} · cần bấm: $notes"
         }
     }
+    val late = p.chordLate && !p.finished && step != null
     Row(
         modifier.fillMaxWidth().background(MaterialTheme.colorScheme.surfaceContainer).padding(horizontal = 16.dp, vertical = 8.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Text(text, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.weight(1f))
+        Text(
+            if (late) {
+                if (mode == PracticeMode.WAIT) "Hợp âm chưa cùng lúc: nhấc tay rồi đánh lại các nốt cùng một lúc"
+                else "Hợp âm chưa cùng lúc"
+            } else text,
+            style = MaterialTheme.typography.bodyMedium,
+            color = if (late) LocalNoteColors.current.wrong else MaterialTheme.colorScheme.onSurfaceVariant,
+            fontWeight = if (late) FontWeight.SemiBold else null,
+            modifier = Modifier.weight(1f),
+        )
         if (mode == PracticeMode.PLAY) {
             p.lastGrade?.let {
                 Text(

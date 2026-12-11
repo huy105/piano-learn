@@ -204,6 +204,7 @@ fun ResultDialog(stats: PracticeStats, mode: PracticeMode, onReplay: () -> Unit,
                         StatRow("Trượt", "${stats.missed}", colors.wrong)
                     }
                     StatRow("Bấm sai", "${stats.wrong}", colors.wrong)
+                    if (stats.lateChords > 0) StatRow("  trong đó hợp âm chưa cùng lúc", "${stats.lateChords}", colors.wrong)
                 }
             }
         },

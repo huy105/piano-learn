@@ -151,6 +151,20 @@
   .controls { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; padding: 10px 16px; border-bottom: 1px solid var(--outline-variant); background: var(--surface); }
 
   .sheet { background: #FFFDFB; padding: 10px 16px; }
+  .chip-menu { position: relative; display: inline-block; }
+  .chip-menu > .chip { cursor: pointer; }
+  .menu { position: absolute; top: calc(100% + 6px); left: 0; z-index: 5; min-width: 260px; display: none;
+          background: var(--surface-container); border-radius: 12px; padding: 6px 0;
+          box-shadow: 0 6px 18px #0003; }
+  .menu.open { display: block; }
+  .menu .menu-title { font-size: 12px; font-weight: 600; color: var(--on-surface-variant); padding: 8px 16px 6px; }
+  .menu label { display: flex; align-items: center; gap: 12px; padding: 10px 16px; cursor: pointer; font-size: 14px; }
+  .menu label:hover { background: var(--surface-container-high); }
+  .menu input { accent-color: var(--primary); width: 18px; height: 18px; margin: 0; }
+  .hintline { display: flex; align-items: center; gap: 12px; padding: 8px 16px; font-size: 14px;
+              background: var(--surface-container); color: var(--on-surface-variant); }
+  .hintline.late { color: var(--note-wrong); font-weight: 600; }
+  .hintline .screen-on { margin-left: auto; font-size: 12px; white-space: nowrap; opacity: .8; }
   [data-theme="dark"] .sheet { background: #F3E9E3; }
 
   /* ---------- Keyboard ---------- */
@@ -318,7 +332,7 @@
   <!-- ===== 6. Player screen ===== -->
   <section>
     <h2>6. Màn hình chơi (tablet ngang)</h2>
-    <p class="sub">Khuông đôi: khoá Sol cho tay phải, khoá Fa cho tay trái. Bấm phím trên bàn phím để thử: đúng là xanh, sai là đỏ. Đổi "Trái / Cả hai / Phải" để luyện từng tay; tay không luyện sẽ bị làm mờ. Với hợp âm, phải bấm đủ các nốt thì mới đi tiếp.</p>
+    <p class="sub">Khuông đôi: khoá Sol cho tay phải, khoá Fa cho tay trái. Bấm phím trên bàn phím để thử: đúng là xanh, sai là đỏ. Đổi "Trái / Cả hai / Phải" để luyện từng tay; tay không luyện sẽ bị làm mờ. Với hợp âm, phải bấm đủ các nốt thì mới đi tiếp. Nút "⏱ Hợp âm" chọn mức kiểm tra đánh cùng lúc: thử bấm C3 rồi đợi 1 giây mới bấm G3 để xem báo lỗi; trên máy tính có thể bấm nhiều phím cùng lúc bằng cảm ứng.</p>
     <div class="device">
       <div class="screen">
         <div class="appbar">
@@ -331,6 +345,16 @@
           <div class="seg toggle" id="handSeg"><button data-h="left">🖐 Trái</button><button data-h="both" class="on">Cả hai</button><button data-h="right">Phải 🖐</button></div>
           <span class="chip on">♩ 90 BPM (75%)</span>
           <span class="chip">🔁 Loop</span>
+          <div class="chip-menu" id="chordMenu">
+            <span class="chip on" id="chordChip">⏱ Hợp âm ≤ 200 ms</span>
+            <div class="menu" id="chordMenuList">
+              <div class="menu-title">Các nốt của hợp âm phải đánh cùng lúc</div>
+              <label><input type="radio" name="chordWin" value="0">Tắt (đánh lần lượt cũng được)</label>
+              <label><input type="radio" name="chordWin" value="100">Chặt: trong 100 ms</label>
+              <label><input type="radio" name="chordWin" value="200" checked>Vừa: trong 200 ms</label>
+              <label><input type="radio" name="chordWin" value="400">Dễ: trong 400 ms</label>
+            </div>
+          </div>
           <span style="flex:1"></span>
           <button class="btn btn-tonal btn-icon">↻</button>
           <button class="btn btn-filled btn-icon">⏸</button>
@@ -339,6 +363,7 @@
           <svg id="staff" viewBox="0 0 1000 290" width="100%" height="290"></svg>
         </div>
         <div class="keyboard" id="keyboard"></div>
+        <div class="hintline" id="hintLine"><span id="hintText"></span><span class="screen-on">☀ Màn hình luôn sáng khi đang tập</span></div>
       </div>
     </div>
     <div class="legend" style="margin-top:14px">
@@ -376,6 +401,7 @@
             <div class="stat"><span>Hoàn hảo (±80 ms)</span><b class="o">98</b></div>
             <div class="stat"><span>Tốt (±200 ms)</span><b>44</b></div>
             <div class="stat"><span>Sai / trượt</span><b class="r">14</b></div>
+            <div class="stat"><span style="padding-left:14px">trong đó hợp âm chưa cùng lúc</span><b class="r">3</b></div>
           </div>
           <div class="row"><button class="btn btn-tonal">↻ Chơi lại</button><button class="btn btn-filled">Bài tiếp ▶</button></div>
         </div>
@@ -466,6 +492,9 @@ const dia = m => (Math.floor(m/12)-1)*7 + DIA[m%12];
 const noteName = m => names[m%12] + (Math.floor(m/12)-1);
 
 let hand = "both", steps = [], cur = 0;
+let chordWin = 200;                  // ms; 0 = không kiểm tra
+let chordStart = null;               // thời điểm nốt đúng đầu tiên của lần đánh hợp âm hiện tại
+let chordLate = false;
 const pressed = new Set();          // nốt đã bấm đúng trong step hiện tại
 const noteStates = {};               // "R3-65" -> correct | wrong
 
@@ -477,7 +506,7 @@ function buildSteps(){
     if (hand !== "right" && LH[i]) LH[i].forEach(q => notes.push({p:q, h:"L", i}));
     if (notes.length) steps.push({i, notes});
   });
-  cur = 0; pressed.clear();
+  cur = 0; pressed.clear(); chordStart = null; chordLate = false;
   for (const k in noteStates) delete noteStates[k];
 }
 
@@ -569,9 +598,13 @@ function refreshKeys(){
   const st = steps[cur];
   if (st) st.notes.forEach(n => keyEls[n.p]?.classList.add(pressed.has(n.p) ? "correct" : "target"));
   const label = { both:"cả hai tay", left:"tay trái", right:"tay phải" }[hand];
-  document.getElementById("stepInfo").textContent = st
+  const info = st
     ? `Luyện ${label} · bước ${cur+1}/${steps.length} · cần bấm: ${st.notes.map(n => noteName(n.p) + (n.h==="L" ? " (T)" : " (P)")).join(" + ")}`
     : "Xong bài! Bấm phím bất kỳ để chơi lại.";
+  document.getElementById("stepInfo").textContent = "";
+  const late = chordLate && st;
+  document.getElementById("hintText").textContent = late ? "Hợp âm chưa cùng lúc: nhấc tay rồi đánh lại các nốt cùng một lúc" : info;
+  document.getElementById("hintLine").classList.toggle("late", !!late);
 }
 function flashWrong(m){
   const k = keyEls[m]; if (!k) return;
@@ -582,12 +615,25 @@ function press(m){
   const st = steps[cur];
   if (!st) { buildSteps(); drawStaff(); refreshKeys(); return; }
   const target = st.notes.filter(n => n.p === m);
+  if (target.length && pressed.has(m)) return;
   if (target.length) {
+    const now = performance.now();
+    const isChord = new Set(st.notes.map(n => n.p)).size > 1;
+    if (chordWin > 0 && isChord && chordStart !== null && now - chordStart > chordWin) {
+      // Hợp âm không cùng lúc: tính sai, xoá các nốt đã xanh, phải đánh lại cả hợp âm
+      chordStart = null; chordLate = true; pressed.clear();
+      st.notes.forEach(n => noteStates[`${n.h}${n.i}-${n.p}`] = "wrong");
+      flashWrong(m);
+      refreshKeys(); drawStaff();
+      return;
+    }
+    if (chordStart === null) chordStart = now;
+    chordLate = false;
     pressed.add(m);
     target.forEach(n => noteStates[`${n.h}${n.i}-${n.p}`] = "correct");
     if (st.notes.every(n => pressed.has(n.p))) {
       refreshKeys(); drawStaff();
-      setTimeout(() => { cur++; pressed.clear(); refreshKeys(); drawStaff(); }, 220);
+      setTimeout(() => { cur++; pressed.clear(); chordStart = null; refreshKeys(); drawStaff(); }, 220);
       return;
     }
   } else {
@@ -601,6 +647,18 @@ document.querySelectorAll("#handSeg button").forEach(b => b.addEventListener("cl
   hand = b.dataset.h; buildSteps(); drawStaff(); refreshKeys();
 }));
 window.addEventListener("resize", placeBlacks);
+
+const chordChip = document.getElementById("chordChip"), chordList = document.getElementById("chordMenuList");
+chordChip.onclick = e => { e.stopPropagation(); chordList.classList.toggle("open"); };
+chordList.onclick = e => e.stopPropagation();
+document.addEventListener("click", () => chordList.classList.remove("open"));
+document.querySelectorAll('input[name="chordWin"]').forEach(r => r.onchange = () => {
+  chordWin = +r.value;
+  chordChip.textContent = chordWin ? `⏱ Hợp âm ≤ ${chordWin} ms` : "⏱ Hợp âm: tắt";
+  chordChip.classList.toggle("on", chordWin > 0);
+  chordList.classList.remove("open");
+  buildSteps(); drawStaff(); refreshKeys();   // đổi mức thì bài chạy lại từ đầu, như trong app
+});
 
 renderPalette();
 setBpm(90);

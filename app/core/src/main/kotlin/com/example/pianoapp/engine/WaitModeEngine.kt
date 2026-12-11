@@ -4,7 +4,6 @@ import com.example.pianoapp.midi.NoteInput
 import com.example.pianoapp.score.model.Step
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
-import kotlinx.coroutines.flow.update
 
 /**
  * Wait mode: app chờ người chơi bấm đúng mọi nốt của bước hiện tại rồi mới đi tiếp.
@@ -12,18 +11,28 @@ import kotlinx.coroutines.flow.update
  * - Nốt đúng: tô xanh, giữ xanh tới khi qua bước (không cần giữ phím).
  * - Nốt sai: tô đỏ trong lúc giữ phím, tính một lần sai, không chặn tiến.
  * - Đủ nốt của hợp âm (cả hai tay nếu luyện cả hai) thì sang bước tiếp.
+ * - Kiểm tra hợp âm cùng lúc ([chordWindowMs] > 0): các nốt của hợp âm phải bấm trong vòng [chordWindowMs]
+ *   tính từ nốt đầu tiên. Nốt đến muộn hơn thì lần đánh đó tính là sai (một lần cho cả hợp âm),
+ *   các nốt đã xanh bị xoá và người chơi phải đánh lại cả hợp âm.
  * - Có loop: hết bước cuối thì quay về bước đầu của đoạn loop.
  *
+ * Số nốt đúng được cộng khi hoàn thành một bước, nên đánh lại hợp âm không bị đếm trùng.
+ *
  * @param steps các bước đã lọc theo tay và đoạn loop (xem `StepBuilder`)
+ * @param chordWindowMs khoảng thời gian cho phép giữa nốt đầu và nốt cuối của hợp âm; 0 = không kiểm tra
  */
 class WaitModeEngine(
     private val steps: List<Step>,
     private val loop: Boolean = false,
+    private val chordWindowMs: Double = 0.0,
 ) : PracticeEngine {
 
     private val totalNotesPerPass = steps.sumOf { it.notes.size }
     private val _state = MutableStateFlow(initialState())
     override val state: StateFlow<PracticeState> = _state
+
+    /** Thời điểm nốt đúng đầu tiên của lần đánh hợp âm hiện tại. */
+    private var chordStartMs: Double? = null
 
     private fun initialState() = PracticeState(
         mode = PracticeMode.WAIT,
@@ -37,33 +46,55 @@ class WaitModeEngine(
         isRunning = steps.isNotEmpty(),
     )
 
-    override fun reset() { _state.value = initialState() }
+    override fun reset() = synchronized(this) {
+        chordStartMs = null
+        _state.value = initialState()
+    }
 
-    override fun onInput(input: NoteInput) {
-        _state.update { s ->
-            if (!input.isOn) {
-                return@update s.copy(heldPitches = s.heldPitches - input.pitch, wrongPitches = s.wrongPitches - input.pitch)
-            }
-            val held = s.heldPitches + input.pitch
-            if (s.finished || s.currentStep == null) return@update s.copy(heldPitches = held)
+    // Có trạng thái phụ (chordStartMs) nên không dùng MutableStateFlow.update (lambda có thể chạy lại)
+    override fun onInput(input: NoteInput) = synchronized(this) { _state.value = next(_state.value, input) }
 
-            if (input.pitch in s.targetPitches) {
-                if (input.pitch in s.correctPitches) return@update s.copy(heldPitches = held)
-                val correct = s.correctPitches + input.pitch
-                val stats = s.stats.copy(correct = s.stats.correct + 1)
-                if (correct.containsAll(s.targetPitches)) advance(s.copy(heldPitches = held, stats = stats))
-                else s.copy(heldPitches = held, correctPitches = correct, stats = stats)
-            } else {
-                s.copy(
+    private fun next(s: PracticeState, input: NoteInput): PracticeState {
+        if (!input.isOn) {
+            return s.copy(heldPitches = s.heldPitches - input.pitch, wrongPitches = s.wrongPitches - input.pitch)
+        }
+        val held = s.heldPitches + input.pitch
+        if (s.finished || s.currentStep == null) return s.copy(heldPitches = held)
+
+        return if (input.pitch in s.targetPitches) {
+            if (input.pitch in s.correctPitches) return s.copy(heldPitches = held)
+
+            val start = chordStartMs
+            if (chordWindowMs > 0 && start != null && input.timeMs - start > chordWindowMs) {
+                // Hợp âm không cùng lúc: tính sai một lần, xoá các nốt đã xanh, phải đánh lại cả hợp âm
+                chordStartMs = null
+                return s.copy(
                     heldPitches = held,
-                    wrongPitches = s.wrongPitches + input.pitch,
-                    stats = s.stats.copy(wrong = s.stats.wrong + 1),
+                    correctPitches = emptySet(),
+                    chordLate = true,
+                    stats = s.stats.copy(wrong = s.stats.wrong + 1, lateChords = s.stats.lateChords + 1),
                 )
             }
+            if (start == null) chordStartMs = input.timeMs
+
+            val correct = s.correctPitches + input.pitch
+            if (correct.containsAll(s.targetPitches)) {
+                val stats = s.stats.copy(correct = s.stats.correct + s.targetPitches.size)
+                advance(s.copy(heldPitches = held, stats = stats, chordLate = false))
+            } else {
+                s.copy(heldPitches = held, correctPitches = correct, chordLate = false)
+            }
+        } else {
+            s.copy(
+                heldPitches = held,
+                wrongPitches = s.wrongPitches + input.pitch,
+                stats = s.stats.copy(wrong = s.stats.wrong + 1),
+            )
         }
     }
 
     private fun advance(s: PracticeState): PracticeState {
+        chordStartMs = null
         var next = s.stepIndex + 1
         var stats = s.stats
         if (next >= steps.size) {

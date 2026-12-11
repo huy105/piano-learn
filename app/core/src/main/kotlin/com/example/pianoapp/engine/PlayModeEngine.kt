@@ -12,6 +12,8 @@ import kotlin.math.abs
  * - Mỗi bước có thời điểm mong đợi (theo [TempoController], có tính tempo map).
  * - Nốt đến trong ±[PERFECT_MS] là Hoàn hảo, trong ±[GOOD_MS] là Tốt, ngoài ra tính là sai.
  * - Bước trôi qua quá [GOOD_MS] mà nốt chưa được bấm thì tính là trượt.
+ * - Kiểm tra hợp âm cùng lúc ([chordWindowMs] > 0): nốt của hợp âm đến muộn hơn [chordWindowMs] so với nốt
+ *   đầu tiên của hợp âm đó thì tính là sai (dù vẫn trong cửa sổ nhịp ±[GOOD_MS]).
  * - Có loop: tới `endBeat` thì quay về bước đầu, chạy liền mạch.
  *
  * Engine không tự chạy đồng hồ: UI gọi [tick] khoảng 60 lần/giây và truyền thời gian
@@ -19,6 +21,7 @@ import kotlin.math.abs
  *
  * @param endBeat beat kết thúc bài hoặc kết thúc đoạn loop
  * @param leadInBeats số phách chờ trước nốt đầu tiên
+ * @param chordWindowMs khoảng thời gian cho phép giữa nốt đầu và nốt cuối của hợp âm; 0 = không kiểm tra
  */
 class PlayModeEngine(
     private val steps: List<Step>,
@@ -26,6 +29,7 @@ class PlayModeEngine(
     private val endBeat: Double,
     private val loop: Boolean = false,
     private val leadInBeats: Double = 2.0,
+    private val chordWindowMs: Double = 0.0,
 ) : PracticeEngine {
 
     private val originBeat = steps.firstOrNull()?.startBeat ?: 0.0
@@ -37,6 +41,20 @@ class PlayModeEngine(
 
     private val matched = Array(steps.size) { mutableSetOf<Int>() }
     private val missChecked = BooleanArray(steps.size)
+    private val firstMatchMs = arrayOfNulls<Double>(steps.size)
+    private val chordLateCounted = BooleanArray(steps.size)
+    /** Nốt của hợp âm đến muộn: đã khớp (không tính trượt) nhưng không tô xanh. */
+    private val late = Array(steps.size) { mutableSetOf<Int>() }
+
+    private fun greenOf(i: Int): Set<Int> = matched[i] - late[i]
+
+    private fun clearPass() {
+        matched.forEach { it.clear() }
+        missChecked.fill(false)
+        firstMatchMs.fill(null)
+        chordLateCounted.fill(false)
+        late.forEach { it.clear() }
+    }
 
     private val _state = MutableStateFlow(initialState())
     override val state: StateFlow<PracticeState> = _state
@@ -55,8 +73,7 @@ class PlayModeEngine(
     override fun reset() {
         started = false
         pausedAtMs = null
-        matched.forEach { it.clear() }
-        missChecked.fill(false)
+        clearPass()
         _state.value = initialState()
     }
 
@@ -125,8 +142,7 @@ class PlayModeEngine(
         if (beatAt(nowMs) >= endBeat && missChecked.all { it }) {
             if (loop) {
                 startMs = nowMs - songMs(originBeat)
-                matched.forEach { it.clear() }
-                missChecked.fill(false)
+                clearPass()
                 stats = stats.copy(totalNotes = stats.totalNotes + totalNotesPerPass)
             } else {
                 _state.value = s.copy(stats = stats, finished = true, isRunning = false, currentStep = null, targetPitches = emptySet())
@@ -143,8 +159,9 @@ class PlayModeEngine(
             stepIndex = idx,
             currentStep = step,
             targetPitches = step.pitches,
-            correctPitches = matched[idx].toSet(),
+            correctPitches = greenOf(idx),
             cursorIndex = step.cursorIndex,
+            chordLate = s.chordLate && idx == s.stepIndex,
             stats = stats,
         )
         _state.value = s
@@ -171,14 +188,30 @@ class PlayModeEngine(
                 best = i; bestDiff = diff
             }
         }
-        if (best >= 0) {
+        val first = if (best >= 0) firstMatchMs[best] else null
+        if (best >= 0 && chordWindowMs > 0 && steps[best].pitches.size > 1 && first != null && input.timeMs - first > chordWindowMs) {
+            // Nốt của hợp âm đến muộn: tính sai; ghi là đã khớp để không bị tính thêm "trượt"
+            matched[best] += input.pitch
+            late[best] += input.pitch
+            val newChord = !chordLateCounted[best]
+            chordLateCounted[best] = true
+            _state.value = s.copy(
+                heldPitches = held,
+                wrongPitches = s.wrongPitches + input.pitch,
+                chordLate = true,
+                lastGrade = null,
+                stats = s.stats.copy(wrong = s.stats.wrong + 1, lateChords = s.stats.lateChords + if (newChord) 1 else 0),
+            )
+        } else if (best >= 0) {
+            if (first == null) firstMatchMs[best] = input.timeMs
             matched[best] += input.pitch
             val grade = if (bestDiff <= PERFECT_MS) Grade.PERFECT else Grade.GOOD
             val st = s.stats
             _state.value = s.copy(
                 heldPitches = held,
                 lastGrade = grade,
-                correctPitches = if (best == s.stepIndex) matched[best].toSet() else s.correctPitches,
+                chordLate = false,
+                correctPitches = if (best == s.stepIndex) greenOf(best) else s.correctPitches,
                 stats = st.copy(
                     correct = st.correct + 1,
                     perfect = st.perfect + if (grade == Grade.PERFECT) 1 else 0,

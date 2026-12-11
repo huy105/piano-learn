@@ -15,6 +15,8 @@ data class PracticeStats(
     val good: Int = 0,
     val missed: Int = 0,
     val totalNotes: Int = 0,
+    /** Số lần đánh hợp âm không cùng lúc (đã tính cả vào [wrong]). */
+    val lateChords: Int = 0,
 ) {
     /** Tỉ lệ nốt đúng trên tổng số nốt cần bấm (0..1). */
     val accuracy: Double get() = if (totalNotes == 0) 0.0 else correct.toDouble() / totalNotes
@@ -50,7 +52,16 @@ data class PracticeState(
     /** Vị trí con trỏ OSMD. */
     val cursorIndex: Int = 0,
     val isRunning: Boolean = false,
+    /** Vừa đánh hợp âm không cùng lúc: phải nhấc tay và đánh lại các nốt của hợp âm. */
+    val chordLate: Boolean = false,
 )
+
+/** Khoảng thời gian tối đa giữa nốt đầu và nốt cuối của một hợp âm để tính là "đánh cùng lúc". */
+object ChordTiming {
+    /** Các mức cho người dùng chọn; 0 = không kiểm tra. */
+    val OPTIONS_MS = listOf(0, 100, 200, 400)
+    const val DEFAULT_MS = 200
+}
 
 /** Engine chung cho Wait mode và Play mode. */
 interface PracticeEngine {

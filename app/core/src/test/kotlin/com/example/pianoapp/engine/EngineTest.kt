@@ -82,6 +82,75 @@ class EngineTest {
         assertEquals(4, e.state.value.cursorIndex)
     }
 
+    // ---------------- Hợp âm phải đánh cùng lúc ----------------
+    // Bước 0 (cả hai tay) là hợp âm E4 + C3 + G3.
+
+    @Test fun `chord within the window counts as together`() {
+        val e = WaitModeEngine(StepBuilder.build(score, HandSelection.BOTH), chordWindowMs = 200.0)
+        e.onInput(on(64, 1000.0)); e.onInput(on(48, 1080.0)); e.onInput(on(55, 1190.0))
+        assertEquals(1, e.state.value.stepIndex)
+        assertEquals(0, e.state.value.stats.wrong)
+        assertEquals(3, e.state.value.stats.correct)
+        assertFalse(e.state.value.chordLate)
+    }
+
+    @Test fun `chord played too spread out is wrong and must be replayed`() {
+        val e = WaitModeEngine(StepBuilder.build(score, HandSelection.BOTH), chordWindowMs = 200.0)
+        e.onInput(on(64, 1000.0)); e.onInput(on(48, 1050.0))
+        e.onInput(on(55, 1500.0)) // muộn 500 ms so với nốt đầu
+        var st = e.state.value
+        assertEquals(0, st.stepIndex) // chưa qua bước
+        assertTrue(st.chordLate)
+        assertTrue(st.correctPitches.isEmpty()) // các nốt đã xanh bị xoá
+        assertEquals(1, st.stats.wrong); assertEquals(1, st.stats.lateChords)
+        assertEquals(0, st.stats.correct)
+
+        listOf(64, 48, 55).forEach { e.onInput(off(it, 1600.0)) }
+        e.onInput(on(64, 2000.0)); e.onInput(on(48, 2010.0)); e.onInput(on(55, 2020.0))
+        st = e.state.value
+        assertEquals(1, st.stepIndex)
+        assertFalse(st.chordLate)
+        assertEquals(3, st.stats.correct) // không đếm trùng lần đánh hỏng
+        assertEquals(1, st.stats.wrong)
+    }
+
+    @Test fun `chord check off keeps the old behaviour`() {
+        val e = WaitModeEngine(StepBuilder.build(score, HandSelection.BOTH))
+        e.onInput(on(64, 0.0)); e.onInput(on(48, 5_000.0)); e.onInput(on(55, 10_000.0))
+        assertEquals(1, e.state.value.stepIndex)
+        assertEquals(0, e.state.value.stats.wrong)
+    }
+
+    @Test fun `single notes are never late chords`() {
+        val e = WaitModeEngine(StepBuilder.build(score, HandSelection.RIGHT), chordWindowMs = 100.0)
+        e.onInput(on(64, 0.0)); e.onInput(off(64, 10.0)); e.onInput(on(64, 5_000.0))
+        assertEquals(2, e.state.value.stepIndex)
+        assertEquals(0, e.state.value.stats.wrong)
+    }
+
+    @Test fun `play mode marks a late chord note wrong`() {
+        // Cả hai tay, tempo 120: bước 0 (E4 + C3 + G3) ở 1000 ms
+        val e = PlayModeEngine(
+            steps = StepBuilder.build(score, HandSelection.BOTH),
+            tempo = TempoController(score.tempoMap),
+            endBeat = score.totalBeats,
+            chordWindowMs = 100.0,
+        )
+        e.start(0.0)
+        e.onInput(on(64, 900.0)); e.onInput(on(48, 950.0)) // cùng lúc (cách 50 ms)
+        e.onInput(on(55, 1150.0)) // vẫn trong ±200 ms của nhịp nhưng muộn 250 ms so với nốt đầu
+        var st = e.state.value
+        assertEquals(2, st.stats.correct)
+        assertEquals(1, st.stats.wrong); assertEquals(1, st.stats.lateChords)
+        assertTrue(st.chordLate)
+        e.tick(1150.0)
+        assertEquals(setOf(64, 48), e.state.value.correctPitches) // nốt muộn không xanh
+        var t = 1150.0
+        while (t < 1400) { e.tick(t); t += 16.0 }
+        st = e.state.value
+        assertEquals(0, st.stats.missed) // nốt muộn không bị tính thêm "trượt"
+    }
+
     // ---------------- Play mode ----------------
     // Tempo 120 ⇒ 500 ms / phách; lead-in 2 phách = 1000 ms. Bước i (tay phải, ô 1) ở 1000 + 500·i ms.
 

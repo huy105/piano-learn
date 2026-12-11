@@ -6,6 +6,7 @@ import androidx.lifecycle.viewModelScope
 import com.example.pianoapp.data.SettingsStore
 import com.example.pianoapp.data.SongEntity
 import com.example.pianoapp.data.SongRepository
+import com.example.pianoapp.engine.ChordTiming
 import com.example.pianoapp.engine.PlayModeEngine
 import com.example.pianoapp.engine.PracticeEngine
 import com.example.pianoapp.engine.PracticeMode
@@ -66,6 +67,8 @@ data class PlayerUiState(
     val showMeasureNumbers: Boolean = true,
     /** Hiện số ngón tay trên sheet */
     val showFingerings: Boolean = true,
+    /** Hợp âm phải đánh cùng lúc trong khoảng này (ms); 0 = không kiểm tra */
+    val chordWindowMs: Int = ChordTiming.DEFAULT_MS,
 )
 
 class PlayerViewModel(
@@ -95,6 +98,13 @@ class PlayerViewModel(
         }
         viewModelScope.launch {
             settings.showFingerings.collect { show -> _ui.update { it.copy(showFingerings = show) } }
+        }
+        viewModelScope.launch {
+            settings.chordWindowMs.collect { ms ->
+                val changed = ms != _ui.value.chordWindowMs
+                _ui.update { it.copy(chordWindowMs = ms) }
+                if (changed) rebuildEngine() // engine đọc khoảng thời gian lúc tạo
+            }
         }
     }
 
@@ -209,6 +219,11 @@ class PlayerViewModel(
         viewModelScope.launch { settings.setShowFingerings(show) }
     }
 
+    /** Đổi mức kiểm tra hợp âm cùng lúc; lưu cho mọi bài, bài chạy lại từ đầu. */
+    fun setChordWindowMs(ms: Int) {
+        viewModelScope.launch { settings.setChordWindowMs(ms) }
+    }
+
     fun onSheetLoaded(osmdSteps: Int) {
         val expected = score?.cursorBeats?.size ?: return
         if (osmdSteps != expected) {
@@ -234,7 +249,7 @@ class PlayerViewModel(
 
         val steps = StepBuilder.build(sc, state.hands, state.loop)
         val newEngine: PracticeEngine = when (state.mode) {
-            PracticeMode.WAIT -> WaitModeEngine(steps, loop = state.loop != null)
+            PracticeMode.WAIT -> WaitModeEngine(steps, loop = state.loop != null, chordWindowMs = state.chordWindowMs.toDouble())
             PracticeMode.PLAY -> PlayModeEngine(
                 steps = steps,
                 tempo = t,
@@ -242,6 +257,7 @@ class PlayerViewModel(
                     ?: steps.flatMap { it.notes }.maxOfOrNull { it.startBeat + it.durationBeats }
                     ?: sc.totalBeats,
                 loop = state.loop != null,
+                chordWindowMs = state.chordWindowMs.toDouble(),
             )
         }
         engine = newEngine
