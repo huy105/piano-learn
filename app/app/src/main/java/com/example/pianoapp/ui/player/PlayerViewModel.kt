@@ -19,6 +19,7 @@ import com.example.pianoapp.midi.NoteInput
 import com.example.pianoapp.midi.nowMs
 import com.example.pianoapp.score.model.HandSelection
 import com.example.pianoapp.score.model.LoopRange
+import com.example.pianoapp.score.model.MeasureNavigation
 import com.example.pianoapp.score.model.Score
 import com.example.pianoapp.score.model.StepBuilder
 import com.example.pianoapp.score.parser.LoadedScore
@@ -69,6 +70,12 @@ data class PlayerUiState(
     val showFingerings: Boolean = true,
     /** Hợp âm phải đánh cùng lúc trong khoảng này (ms); 0 = không kiểm tra */
     val chordWindowMs: Int = ChordTiming.DEFAULT_MS,
+    /** Bắt đầu tập từ ô nhịp này (index từ 0), chọn bằng nút ◀ ▶. Không dùng khi đang Loop. */
+    val fromMeasure: Int = 0,
+    /** Ô nhịp đang tập (index từ 0), để hiện "Ô 5/7" giữa hai nút ◀ ▶ */
+    val currentMeasure: Int = 0,
+    val canPrevMeasure: Boolean = false,
+    val canNextMeasure: Boolean = false,
 )
 
 class PlayerViewModel(
@@ -164,7 +171,7 @@ class PlayerViewModel(
     }
 
     fun setLoop(loop: LoopRange?) {
-        _ui.update { it.copy(loop = loop) }
+        _ui.update { it.copy(loop = loop, fromMeasure = 0) }
         saveSettings()
         rebuildEngine()
     }
@@ -189,7 +196,49 @@ class PlayerViewModel(
         saveSettings()
     }
 
+    /** Chơi lại từ chỗ bắt đầu hiện tại (ô đã chọn bằng ◀ ▶, hoặc đầu bài / đầu đoạn Loop). Dùng sau màn tổng kết. */
     fun restart() = rebuildEngine()
+
+    /** ↻ "Về đầu bài": tập lại từ ô đầu tiên (khi đang Loop là đầu đoạn Loop). */
+    fun restartFromBeginning() {
+        _ui.update { it.copy(fromMeasure = 0) }
+        rebuildEngine()
+    }
+
+    /** ↻ "Về đầu ô": tập lại từ đầu ô nhịp con trỏ đang đứng. */
+    fun restartCurrentMeasure() {
+        if (_ui.value.loop != null) return restartFromBeginning()
+        _ui.update { it.copy(fromMeasure = it.currentMeasure) }
+        rebuildEngine()
+    }
+
+    /** ◀: sang ô nhịp trước (có nốt của tay đang luyện) và tập từ đó. */
+    fun previousMeasure() = jumpMeasure { measures, cur -> MeasureNavigation.previous(measures, cur) }
+
+    /** ▶: sang ô nhịp sau (có nốt của tay đang luyện) và tập từ đó. */
+    fun nextMeasure() = jumpMeasure { measures, cur -> MeasureNavigation.next(measures, cur) }
+
+    private fun jumpMeasure(pick: (List<Int>, Int) -> Int?) {
+        val sc = score ?: return
+        val state = _ui.value
+        if (state.loop != null) return
+        val measures = MeasureNavigation.playableMeasures(StepBuilder.build(sc, state.hands))
+        val target = pick(measures, state.currentMeasure) ?: return
+        _ui.update { it.copy(fromMeasure = target) }
+        rebuildEngine()
+    }
+
+    private fun measureNavFor(sc: Score, state: PlayerUiState, ps: PracticeState): Triple<Int, Boolean, Boolean> {
+        val measures = MeasureNavigation.playableMeasures(StepBuilder.build(sc, state.hands))
+        // Xong bài thì coi như đứng sau ô cuối: ◀ về ô cuối
+        val current = ps.currentStep?.measureIndex ?: if (ps.finished) sc.measures.size else state.fromMeasure
+        val enabled = state.loop == null
+        return Triple(
+            current.coerceAtMost(sc.measures.size - 1),
+            enabled && MeasureNavigation.previous(measures, current) != null,
+            enabled && MeasureNavigation.next(measures, current) != null,
+        )
+    }
 
     /** Play mode: bắt đầu / tạm dừng / chạy tiếp. */
     fun togglePlay() {
@@ -247,14 +296,15 @@ class PlayerViewModel(
         tickJob?.cancel()
         engineJob?.cancel()
 
-        val steps = StepBuilder.build(sc, state.hands, state.loop)
+        val allSteps = StepBuilder.build(sc, state.hands, state.loop)
+        val steps = if (state.loop == null) MeasureNavigation.startingFrom(allSteps, state.fromMeasure) else allSteps
         val newEngine: PracticeEngine = when (state.mode) {
             PracticeMode.WAIT -> WaitModeEngine(steps, loop = state.loop != null, chordWindowMs = state.chordWindowMs.toDouble())
             PracticeMode.PLAY -> PlayModeEngine(
                 steps = steps,
                 tempo = t,
                 endBeat = state.loop?.let { sc.measures[it.endMeasure].let { m -> m.startBeat + m.lengthBeats } }
-                    ?: steps.flatMap { it.notes }.maxOfOrNull { it.startBeat + it.durationBeats }
+                    ?: allSteps.flatMap { it.notes }.maxOfOrNull { it.startBeat + it.durationBeats }
                     ?: sc.totalBeats,
                 loop = state.loop != null,
                 chordWindowMs = state.chordWindowMs.toDouble(),
@@ -269,7 +319,11 @@ class PlayerViewModel(
                 val justFinished = ps.finished && !wasFinished && ps.stepCount > 0
                 wasFinished = ps.finished
                 _ui.update {
+                    val (curMeasure, canPrev, canNext) = measureNavFor(sc, it, ps)
                     it.copy(
+                        currentMeasure = curMeasure,
+                        canPrevMeasure = canPrev,
+                        canNextMeasure = canNext,
                         practice = ps,
                         playing = if (ps.finished) false else it.playing,
                         result = if (justFinished) ps.stats else it.result,

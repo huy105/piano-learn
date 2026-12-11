@@ -16,10 +16,14 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.automirrored.filled.KeyboardArrowLeft
+import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.material.icons.filled.Pause
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.Repeat
+import androidx.compose.material.icons.filled.Replay
+import androidx.compose.material.icons.filled.SkipPrevious
 import androidx.compose.material.icons.filled.Speed
 import androidx.compose.material.icons.filled.Timer
 import androidx.compose.material.icons.filled.Visibility
@@ -108,11 +112,14 @@ fun PlayerScreen(container: AppContainer, songId: Long, onBack: () -> Unit, onOp
                     onHands = vm::setHands,
                     onTempo = { showTempo = true },
                     onLoop = { showLoop = true },
-                    onRestart = vm::restart,
+                    onRestartBeginning = vm::restartFromBeginning,
+                    onRestartMeasure = vm::restartCurrentMeasure,
                     onTogglePlay = vm::togglePlay,
                     onShowMeasureNumbers = vm::setShowMeasureNumbers,
                     onShowFingerings = vm::setShowFingerings,
                     onChordWindow = vm::setChordWindowMs,
+                    onPrevMeasure = vm::previousMeasure,
+                    onNextMeasure = vm::nextMeasure,
                 )
                 HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
 
@@ -209,11 +216,14 @@ private fun Controls(
     onHands: (HandSelection) -> Unit,
     onTempo: () -> Unit,
     onLoop: () -> Unit,
-    onRestart: () -> Unit,
+    onRestartBeginning: () -> Unit,
+    onRestartMeasure: () -> Unit,
     onTogglePlay: () -> Unit,
     onShowMeasureNumbers: (Boolean) -> Unit,
     onShowFingerings: (Boolean) -> Unit,
     onChordWindow: (Int) -> Unit,
+    onPrevMeasure: () -> Unit,
+    onNextMeasure: () -> Unit,
 ) {
     Row(
         Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(horizontal = 16.dp, vertical = 8.dp),
@@ -230,6 +240,7 @@ private fun Controls(
                 ) { Text(label) }
             }
         }
+        MeasureNav(ui, onPrevMeasure, onNextMeasure)
         val hands = listOf(HandSelection.LEFT to "Trái", HandSelection.BOTH to "Cả hai", HandSelection.RIGHT to "Phải")
         SingleChoiceSegmentedButtonRow {
             hands.forEachIndexed { i, (h, label) ->
@@ -260,7 +271,7 @@ private fun Controls(
         )
         ChordMenu(ui.chordWindowMs, onChordWindow)
         Spacer(Modifier.width(8.dp))
-        FilledTonalIconButton(onClick = onRestart) { Icon(Icons.Default.Refresh, "Chơi lại") }
+        RestartMenu(ui, onRestartBeginning, onRestartMeasure)
         if (ui.mode == PracticeMode.PLAY) {
             FilledIconButton(onClick = onTogglePlay) {
                 Icon(if (ui.playing) Icons.Default.Pause else Icons.Default.PlayArrow, if (ui.playing) "Tạm dừng" else "Bắt đầu")
@@ -297,6 +308,52 @@ private fun DisplayMenu(
                 onClick = { onShowFingerings(!showFingerings) },
             )
         }
+    }
+}
+
+/** ↻ Chơi lại: mở menu chọn về đầu ô đang tập hoặc về đầu bài (khi Loop: về đầu đoạn Loop). */
+@Composable
+private fun RestartMenu(ui: PlayerUiState, onBeginning: () -> Unit, onMeasure: () -> Unit) {
+    var open by remember { mutableStateOf(false) }
+    Box {
+        FilledTonalIconButton(onClick = { open = true }) { Icon(Icons.Default.Refresh, "Chơi lại") }
+        DropdownMenu(expanded = open, onDismissRequest = { open = false }) {
+            if (ui.loop == null) {
+                DropdownMenuItem(
+                    text = { Text("Về đầu ô ${ui.currentMeasure + 1}") },
+                    leadingIcon = { Icon(Icons.Default.Replay, null) },
+                    onClick = { open = false; onMeasure() },
+                )
+                DropdownMenuItem(
+                    text = { Text("Về đầu bài") },
+                    leadingIcon = { Icon(Icons.Default.SkipPrevious, null) },
+                    onClick = { open = false; onBeginning() },
+                )
+            } else {
+                DropdownMenuItem(
+                    text = { Text("Về đầu đoạn Loop (ô ${ui.loop.startMeasure + 1})") },
+                    leadingIcon = { Icon(Icons.Default.Repeat, null) },
+                    onClick = { open = false; onBeginning() },
+                )
+            }
+        }
+    }
+}
+
+/** ◀ Ô 5/7 ▶: chuyển ô nhịp để tập từng ô. Tắt khi đang Loop (Loop đã giới hạn đoạn tập). */
+@Composable
+private fun MeasureNav(ui: PlayerUiState, onPrev: () -> Unit, onNext: () -> Unit) {
+    Row(
+        Modifier.background(MaterialTheme.colorScheme.surfaceContainerHigh, MaterialTheme.shapes.extraLarge),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        IconButton(onClick = onPrev, enabled = ui.canPrevMeasure) { Icon(Icons.AutoMirrored.Filled.KeyboardArrowLeft, "Ô trước") }
+        Text(
+            if (ui.loop != null) "Loop" else "Ô ${ui.currentMeasure + 1}/${ui.measureCount}",
+            style = MaterialTheme.typography.labelLarge,
+            color = if (ui.loop != null) MaterialTheme.colorScheme.onSurfaceVariant else MaterialTheme.colorScheme.onSurface,
+        )
+        IconButton(onClick = onNext, enabled = ui.canNextMeasure) { Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, "Ô sau") }
     }
 }
 
