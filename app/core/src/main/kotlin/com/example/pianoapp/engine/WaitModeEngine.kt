@@ -12,8 +12,11 @@ import kotlinx.coroutines.flow.StateFlow
  * - Nốt sai: tô đỏ trong lúc giữ phím, tính một lần sai, không chặn tiến.
  * - Đủ nốt của hợp âm (cả hai tay nếu luyện cả hai) thì sang bước tiếp.
  * - Kiểm tra hợp âm cùng lúc ([chordWindowMs] > 0): các nốt của hợp âm phải bấm trong vòng [chordWindowMs]
- *   tính từ nốt đầu tiên. Nốt đến muộn hơn thì lần đánh đó tính là sai (một lần cho cả hợp âm),
- *   các nốt đã xanh bị xoá và người chơi phải đánh lại cả hợp âm.
+ *   tính từ nốt đầu tiên của lần đánh. Khi một nốt đúng đến sau khoảng đó:
+ *   - nếu còn giữ phím một nốt của lần đánh trước: đó là đánh rải ⇒ tính sai (một lần cho cả hợp âm),
+ *     các nốt đã xanh bị xoá, phải đánh lại cả hợp âm;
+ *   - nếu đã nhấc hết: lần đánh trước chỉ hết hạn, nốt này bắt đầu lần đánh mới (không tính sai).
+ *     Nhờ vậy đánh hụt rồi nhấc tay đánh lại cả hợp âm cùng lúc là qua ngay.
  * - Có loop: hết bước cuối thì quay về bước đầu của đoạn loop.
  *
  * Số nốt đúng được cộng khi hoàn thành một bước, nên đánh lại hợp âm không bị đếm trùng.
@@ -62,27 +65,33 @@ class WaitModeEngine(
         if (s.finished || s.currentStep == null) return s.copy(heldPitches = held)
 
         return if (input.pitch in s.targetPitches) {
-            if (input.pitch in s.correctPitches) return s.copy(heldPitches = held)
-
+            var attempt = s.correctPitches
             val start = chordStartMs
             if (chordWindowMs > 0 && start != null && input.timeMs - start > chordWindowMs) {
-                // Hợp âm không cùng lúc: tính sai một lần, xoá các nốt đã xanh, phải đánh lại cả hợp âm
                 chordStartMs = null
-                return s.copy(
-                    heldPitches = held,
-                    correctPitches = emptySet(),
-                    chordLate = true,
-                    stats = s.stats.copy(wrong = s.stats.wrong + 1, lateChords = s.stats.lateChords + 1),
-                )
+                val stillHeld = attempt.any { it != input.pitch && it in s.heldPitches }
+                if (stillHeld) {
+                    // Đánh rải (vẫn giữ nốt trước, nốt này đến muộn): tính sai một lần, phải đánh lại cả hợp âm
+                    return s.copy(
+                        heldPitches = held,
+                        correctPitches = emptySet(),
+                        chordLate = true,
+                        stats = s.stats.copy(wrong = s.stats.wrong + 1, lateChords = s.stats.lateChords + 1),
+                    )
+                }
+                // Đã nhấc tay: lần đánh trước hết hạn, nốt này bắt đầu lần đánh mới
+                attempt = emptySet()
             }
-            if (start == null) chordStartMs = input.timeMs
+            if (input.pitch in attempt) return s.copy(heldPitches = held)
+            if (chordStartMs == null) chordStartMs = input.timeMs
 
-            val correct = s.correctPitches + input.pitch
+            val correct = attempt + input.pitch
             if (correct.containsAll(s.targetPitches)) {
                 val stats = s.stats.copy(correct = s.stats.correct + s.targetPitches.size)
                 advance(s.copy(heldPitches = held, stats = stats, chordLate = false))
             } else {
-                s.copy(heldPitches = held, correctPitches = correct, chordLate = false)
+                // chordLate giữ nguyên tới khi qua bước, để dòng gợi ý còn nhắc đánh lại cùng lúc
+                s.copy(heldPitches = held, correctPitches = correct)
             }
         } else {
             s.copy(

@@ -114,6 +114,38 @@ class EngineTest {
         assertEquals(1, st.stats.wrong)
     }
 
+    @Test fun `replaying the chord together after a wrong try passes at once`() {
+        // Lỗi người dùng báo: đúng 1 nốt + sai 1 nốt, nhấc tay, rồi đánh lại cả hợp âm cùng lúc
+        // thì bị tính "chưa cùng lúc" và phải đánh thêm một lần nữa.
+        val e = WaitModeEngine(StepBuilder.build(score, HandSelection.BOTH), chordWindowMs = 200.0)
+        e.onInput(on(64, 1000.0)); e.onInput(on(50, 1010.0)) // E4 đúng, D3 sai (lẽ ra C3)
+        e.onInput(off(64, 1300.0)); e.onInput(off(50, 1300.0))
+        e.onInput(on(64, 2000.0)); e.onInput(on(48, 2010.0)); e.onInput(on(55, 2020.0)) // đánh lại cả hợp âm cùng lúc
+        val st = e.state.value
+        assertEquals(1, st.stepIndex)
+        assertFalse(st.chordLate)
+        assertEquals(1, st.stats.wrong) // chỉ nốt D3 sai
+        assertEquals(0, st.stats.lateChords)
+    }
+
+    @Test fun `replaying in a different order also passes`() {
+        val e = WaitModeEngine(StepBuilder.build(score, HandSelection.BOTH), chordWindowMs = 200.0)
+        e.onInput(on(64, 1000.0)); e.onInput(off(64, 1100.0))
+        e.onInput(on(55, 3000.0)); e.onInput(on(48, 3005.0)); e.onInput(on(64, 3010.0)) // nốt khác đánh trước
+        assertEquals(1, e.state.value.stepIndex)
+        assertEquals(0, e.state.value.stats.wrong)
+    }
+
+    @Test fun `holding a chord note and adding the rest late is still wrong`() {
+        val e = WaitModeEngine(StepBuilder.build(score, HandSelection.BOTH), chordWindowMs = 200.0)
+        e.onInput(on(64, 1000.0)) // giữ E4
+        e.onInput(on(48, 1600.0)); e.onInput(on(55, 1610.0)) // thêm hai nốt kia muộn
+        val st = e.state.value
+        assertEquals(0, st.stepIndex)
+        assertTrue(st.chordLate)
+        assertEquals(1, st.stats.lateChords)
+    }
+
     @Test fun `chord check off keeps the old behaviour`() {
         val e = WaitModeEngine(StepBuilder.build(score, HandSelection.BOTH))
         e.onInput(on(64, 0.0)); e.onInput(on(48, 5_000.0)); e.onInput(on(55, 10_000.0))
