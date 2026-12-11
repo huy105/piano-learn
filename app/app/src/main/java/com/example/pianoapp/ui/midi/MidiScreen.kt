@@ -23,6 +23,7 @@ import androidx.compose.material.icons.filled.Usb
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.Checkbox
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilledTonalButton
@@ -52,8 +53,9 @@ import com.example.pianoapp.midi.BleMidiScanner
 import com.example.pianoapp.midi.MidiConnectionState
 import com.example.pianoapp.ui.common.MidiStatusChip
 import kotlinx.coroutines.Job
-import kotlinx.coroutines.delay
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withTimeoutOrNull
 
 /** Màn hình quét và kết nối thiết bị MIDI (yeu-cau 3.4). */
 @OptIn(ExperimentalMaterial3Api::class)
@@ -69,25 +71,30 @@ fun MidiScreen(container: AppContainer, onBack: () -> Unit) {
     var message by remember { mutableStateOf<String?>(null) }
     var scanJob by remember { mutableStateOf<Job?>(null) }
     var usbDevices by remember { mutableStateOf(midi.usbDevices()) }
+    var showAll by remember { mutableStateOf(false) }
 
     fun startScan() {
         message = null
+        devices = emptyList()
         if (!scanner.isBluetoothSupported) { message = "Máy không hỗ trợ Bluetooth"; return }
         if (!scanner.isBluetoothOn) { message = "Hãy bật Bluetooth rồi thử lại"; return }
+        if (scanner.needsLocationOn) { message = "Android 11 trở xuống cần bật Vị trí (GPS) thì mới tìm được thiết bị Bluetooth. Hãy bật Vị trí rồi thử lại."; return }
         scanJob?.cancel()
         scanJob = scope.launch {
             scanning = true
-            val collect = launch {
-                try {
-                    scanner.scan().collect { devices = it }
-                } catch (e: Exception) {
-                    message = e.message
+            try {
+                // Hết thời gian quét thì withTimeoutOrNull trả null, không ném lỗi
+                withTimeoutOrNull(SCAN_DURATION_MS) {
+                    scanner.scan(showAll).collect { devices = it }
                 }
+            } catch (e: CancellationException) {
+                throw e // người dùng bấm kết nối / rời màn hình: không phải lỗi
+            } catch (e: Exception) {
+                message = e.message
+            } finally {
+                scanning = false
             }
-            delay(SCAN_DURATION_MS)
-            collect.cancel()
-            scanning = false
-            if (devices.isEmpty() && message == null) message = "Không tìm thấy đàn. Kiểm tra đàn đã bật Bluetooth MIDI chưa."
+            if (devices.isEmpty() && message == null) message = NOT_FOUND_HELP
         }
     }
 
@@ -143,13 +150,24 @@ fun MidiScreen(container: AppContainer, onBack: () -> Unit) {
                 }
             }
 
+            item {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Checkbox(checked = showAll, onCheckedChange = { showAll = it }, enabled = !scanning)
+                    Text(
+                        "Hiện mọi thiết bị Bluetooth (dùng khi không thấy đàn trong danh sách)",
+                        style = MaterialTheme.typography.bodyMedium,
+                    )
+                }
+            }
+
             message?.let { item { InfoCard(it) } }
 
             items(devices, key = { it.address }) { d ->
                 DeviceRow(
                     icon = { Icon(Icons.Default.Bluetooth, null) },
                     title = d.name,
-                    subtitle = "${d.address} · ${d.rssi} dBm",
+                    subtitle = if (d.advertisesMidi) "Bluetooth MIDI · ${d.rssi} dBm"
+                    else "${d.address} · ${d.rssi} dBm · không báo là thiết bị MIDI, có thể không kết nối được",
                     onClick = {
                         scanJob?.cancel(); scanning = false
                         midi.connectBle(d.device, d.name)
@@ -224,3 +242,12 @@ private fun InfoCard(text: String) {
 }
 
 private const val SCAN_DURATION_MS = 15_000L
+
+private val NOT_FOUND_HELP = """
+    Không tìm thấy đàn. Hãy kiểm tra:
+    • Bluetooth trên đàn đang bật (với Roland FP-30X: đèn Bluetooth trên đàn sáng).
+    • Đàn không đang kết nối MIDI với app khác (ví dụ Roland Piano Every Day) hay điện thoại khác: đàn chỉ nhận một kết nối MIDI một lúc. Hãy đóng app đó hoặc tắt Bluetooth ở máy kia.
+    • Không cần ghép đôi đàn trong Cài đặt Bluetooth của điện thoại. Nếu đã ghép đôi để dùng MIDI mà vẫn không thấy, hãy "Quên thiết bị" đó rồi tìm lại ở đây.
+    • Để điện thoại gần đàn, rồi tắt đàn bật lại và bấm "Tìm đàn" lần nữa.
+    • Vẫn không thấy: tick "Hiện mọi thiết bị Bluetooth" rồi tìm lại.
+""".trimIndent()

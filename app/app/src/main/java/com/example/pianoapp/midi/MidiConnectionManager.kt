@@ -105,7 +105,9 @@ class MidiConnectionManager(
             val saved = SavedMidiDevice(bt.address, name)
             _state.value = MidiConnectionState.Connecting(name)
             if (openBle(bt, name)) settings.saveMidiDevice(saved)
-            else _state.value = MidiConnectionState.Error("Không kết nối được $name")
+            else _state.value = MidiConnectionState.Error(
+                "Không kết nối được $name. Đóng app khác đang kết nối với đàn, tắt đàn bật lại rồi thử lần nữa.",
+            )
         }
     }
 
