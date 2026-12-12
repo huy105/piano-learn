@@ -42,6 +42,9 @@ data class TempoUi(
     val label: String get() = "$displayBpm BPM ($percent%)"
 }
 
+/** Kiểu hiển thị ở màn chơi. */
+enum class SheetViewMode { SHEET, FALL }
+
 data class PlayerUiState(
     val loading: Boolean = true,
     val error: String? = null,
@@ -76,6 +79,12 @@ data class PlayerUiState(
     val currentMeasure: Int = 0,
     val canPrevMeasure: Boolean = false,
     val canNextMeasure: Boolean = false,
+    /** Khuông nhạc hoặc nốt rơi */
+    val viewMode: SheetViewMode = SheetViewMode.SHEET,
+    /** Các nốt của bài cho chế độ nốt rơi */
+    val fallNotes: List<FallNote> = emptyList(),
+    /** Phách bắt đầu của từng ô nhịp (vạch ô trong chế độ nốt rơi) */
+    val measureStarts: List<Double> = emptyList(),
 )
 
 class PlayerViewModel(
@@ -105,6 +114,12 @@ class PlayerViewModel(
         }
         viewModelScope.launch {
             settings.showFingerings.collect { show -> _ui.update { it.copy(showFingerings = show) } }
+        }
+        viewModelScope.launch {
+            settings.viewMode.collect { v ->
+                val mode = runCatching { SheetViewMode.valueOf(v) }.getOrDefault(SheetViewMode.SHEET)
+                _ui.update { it.copy(viewMode = mode) }
+            }
         }
         viewModelScope.launch {
             settings.chordWindowMs.collect { ms ->
@@ -147,6 +162,8 @@ class PlayerViewModel(
                 measureCount = sc.measures.size,
                 keyRange = keyboardRange(sc.minPitch, sc.maxPitch),
                 dimmedStaves = dimmedFor(sc, hands),
+                fallNotes = fallNotesFor(sc),
+                measureStarts = sc.measures.map { m -> m.startBeat },
             )
         }
         updateTempoUi()
@@ -258,6 +275,15 @@ class PlayerViewModel(
 
     fun dismissResult() = _ui.update { it.copy(result = null) }
 
+    /** Đổi giữa khuông nhạc và nốt rơi; lưu lại cho mọi bài. */
+    fun setViewMode(mode: SheetViewMode) {
+        _ui.update { it.copy(viewMode = mode) }
+        viewModelScope.launch { settings.setViewMode(mode.name) }
+    }
+
+    /** Vị trí phát hiện tại (phách) của Play mode, cho nốt rơi; null ở Wait mode. */
+    fun playPositionBeat(): Double? = (engine as? PlayModeEngine)?.positionBeat(nowMs())
+
     /** Bật/tắt số ô nhịp trên sheet; lưu lại cho mọi bài. */
     fun setShowMeasureNumbers(show: Boolean) {
         viewModelScope.launch { settings.setShowMeasureNumbers(show) }
@@ -367,6 +393,11 @@ class PlayerViewModel(
         val t = tempo ?: return
         val state = _ui.value
         viewModelScope.launch { repository.saveSettings(s.id, t.ratio, state.hands, state.loop) }
+    }
+
+    /** Gắn mỗi nốt với bước con trỏ có cùng thời điểm bắt đầu, để tô màu theo [PracticeState.marks]. */
+    private fun fallNotesFor(sc: Score): List<FallNote> = sc.notes.map { n ->
+        FallNote(n.pitch, n.startBeat, n.durationBeats, n.hand, StepBuilder.cursorIndexFor(sc.cursorBeats, n.startBeat))
     }
 
     private fun dimmedFor(sc: Score, hands: HandSelection): List<Int> =

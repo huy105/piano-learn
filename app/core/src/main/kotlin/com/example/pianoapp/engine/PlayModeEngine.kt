@@ -115,6 +115,13 @@ class PlayModeEngine(
 
     private fun leadInMs(): Double = leadInBeats * tempo.msPerBeatAt(originBeat)
 
+    /**
+     * Vị trí hiện tại trong bài (phách), dùng cho chế độ nốt rơi.
+     * Chưa bắt đầu: đứng trước nốt đầu [leadInBeats] phách. Đang tạm dừng: đứng yên.
+     */
+    fun positionBeat(nowMs: Double): Double =
+        if (!started) originBeat - leadInBeats else beatAt(pausedAtMs ?: nowMs)
+
     fun beatAt(nowMs: Double): Double {
         val elapsed = nowMs - startMs - leadInMs()
         return if (elapsed < 0) originBeat + elapsed / tempo.msPerBeatAt(originBeat)

@@ -7,6 +7,7 @@ import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.ScrollState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
@@ -31,6 +32,12 @@ import com.example.pianoapp.ui.theme.LocalNoteColors
 import kotlin.math.max
 
 private val BLACK_KEYS = setOf(1, 3, 6, 8, 10)
+
+/** Độ rộng tối thiểu của một phím trắng; hẹp hơn thì bàn phím cuộn ngang. */
+internal val MIN_WHITE_KEY_WIDTH = 24.dp
+
+/** Lề trái/phải của bàn phím (nốt rơi dùng cùng lề để thẳng hàng). */
+internal val KEYBOARD_SIDE_PADDING = 6.dp
 fun isBlackKey(pitch: Int) = (pitch % 12) in BLACK_KEYS
 
 private val NAMES = listOf("C", "C#", "D", "D#", "E", "F", "F#", "G", "G#", "A", "A#", "B")
@@ -45,8 +52,8 @@ fun keyboardRange(minPitch: Int?, maxPitch: Int?): IntRange {
     return lo..hi
 }
 
-/** Bố cục phím theo pixel, dùng chung cho vẽ và nhận chạm. */
-private class KeyLayout(val range: IntRange, val width: Float, val height: Float) {
+/** Bố cục phím theo pixel, dùng chung cho bàn phím, nốt rơi và nhận chạm. */
+internal class KeyLayout(val range: IntRange, val width: Float, val height: Float) {
     val whites = range.filter { !isBlackKey(it) }
     val whiteW = width / max(1, whites.size)
     val blackW = whiteW * 0.64f
@@ -80,6 +87,8 @@ fun VirtualKeyboard(
     onNoteOn: (Int) -> Unit,
     onNoteOff: (Int) -> Unit,
     modifier: Modifier = Modifier,
+    /** Truyền cùng một ScrollState cho [FallingNotes] để nốt rơi thẳng hàng với phím khi bàn phím cuộn. */
+    scroll: ScrollState = rememberScrollState(),
 ) {
     val colors = LocalNoteColors.current
     val textMeasurer = rememberTextMeasurer()
@@ -88,13 +97,11 @@ fun VirtualKeyboard(
     val outline = Color.Black.copy(alpha = 0.2f)
     val noteOn by rememberUpdatedState(onNoteOn)
     val noteOff by rememberUpdatedState(onNoteOff)
-    val scroll = rememberScrollState()
     val density = LocalDensity.current
 
     BoxWithConstraints(modifier.background(MaterialTheme.colorScheme.surfaceContainerHigh)) {
         val whiteCount = range.count { !isBlackKey(it) }
-        val minKeyWidth = 24.dp
-        val contentWidth = maxOf(maxWidth, minKeyWidth * whiteCount)
+        val contentWidth = maxOf(maxWidth, MIN_WHITE_KEY_WIDTH * whiteCount)
 
         // Tự cuộn để phím cần bấm luôn nằm trong màn hình
         LaunchedEffect(targets, contentWidth) {
@@ -112,7 +119,7 @@ fun VirtualKeyboard(
                 .horizontalScroll(scroll, enabled = false)
                 .width(contentWidth)
                 .fillMaxHeight()
-                .padding(horizontal = 6.dp, vertical = 6.dp)
+                .padding(horizontal = KEYBOARD_SIDE_PADDING, vertical = 6.dp)
                 .pointerInput(range) {
                     awaitPointerEventScope {
                         val active = mutableMapOf<PointerId, Int>()

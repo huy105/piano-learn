@@ -19,10 +19,12 @@ data class NoteColors(
     val cursor: Color,
     val keyWhite: Color,
     val keyBlack: Color,
+    /** Nốt rơi tay trái (tay phải dùng màu primary) */
+    val handLeft: Color = Color(0xFF2F7DD1),
 )
 
 private val LightNoteColors = NoteColors(NoteTargetLight, NoteCorrectLight, NoteWrongLight, CursorLight, KeyWhiteLight, KeyBlackLight)
-private val DarkNoteColors = NoteColors(NoteTargetDark, NoteCorrectDark, NoteWrongDark, CursorDark, KeyWhiteDark, KeyBlackDark)
+private val DarkNoteColors = NoteColors(NoteTargetDark, NoteCorrectDark, NoteWrongDark, CursorDark, KeyWhiteDark, KeyBlackDark, Color(0xFF6FA8EC))
 
 val LocalNoteColors = staticCompositionLocalOf { LightNoteColors }
 

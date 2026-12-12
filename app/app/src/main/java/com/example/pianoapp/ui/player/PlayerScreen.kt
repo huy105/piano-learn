@@ -25,8 +25,11 @@ import androidx.compose.material.icons.filled.Repeat
 import androidx.compose.material.icons.filled.Replay
 import androidx.compose.material.icons.filled.SkipPrevious
 import androidx.compose.material.icons.filled.Speed
-import androidx.compose.material.icons.filled.Timer
-import androidx.compose.material.icons.filled.Visibility
+import androidx.compose.material.icons.filled.LibraryMusic
+import androidx.compose.material.icons.filled.MoreHoriz
+import androidx.compose.material.icons.filled.VerticalAlignBottom
+import androidx.compose.material3.Badge
+import androidx.compose.material3.BadgedBox
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
@@ -86,6 +89,8 @@ fun PlayerScreen(container: AppContainer, songId: Long, onBack: () -> Unit, onOp
     val noteColors = LocalNoteColors.current
     var showTempo by remember { mutableStateOf(false) }
     var showLoop by remember { mutableStateOf(false) }
+    // Bàn phím và nốt rơi dùng chung vị trí cuộn để thanh rơi thẳng hàng với phím
+    val keyScroll = rememberScrollState()
 
     // Giữ màn hình sáng khi đang ở màn hình chơi: đang tập thì tay ở trên đàn, không chạm vào điện thoại
     val view = LocalView.current
@@ -110,6 +115,7 @@ fun PlayerScreen(container: AppContainer, songId: Long, onBack: () -> Unit, onOp
                     ui = ui,
                     onMode = vm::setMode,
                     onHands = vm::setHands,
+                    onViewMode = vm::setViewMode,
                     onTempo = { showTempo = true },
                     onLoop = { showLoop = true },
                     onRestartBeginning = vm::restartFromBeginning,
@@ -138,7 +144,18 @@ fun PlayerScreen(container: AppContainer, songId: Long, onBack: () -> Unit, onOp
                 }
 
                 Box(Modifier.weight(1f).fillMaxWidth().background(Color(0xFFFFFDFB))) {
-                    ui.musicXml?.let { xml ->
+                    if (ui.viewMode == SheetViewMode.FALL) {
+                        FallingNotes(
+                            range = ui.keyRange,
+                            notes = ui.fallNotes,
+                            measureStarts = ui.measureStarts,
+                            hands = ui.hands,
+                            practice = p,
+                            scroll = keyScroll,
+                            playPosition = if (ui.mode == PracticeMode.PLAY) ({ vm.playPositionBeat() ?: 0.0 }) else null,
+                            modifier = Modifier.fillMaxSize(),
+                        )
+                    } else ui.musicXml?.let { xml ->
                         SheetView(
                             musicXml = xml,
                             cursorIndex = p.cursorIndex,
@@ -178,6 +195,7 @@ fun PlayerScreen(container: AppContainer, songId: Long, onBack: () -> Unit, onOp
                     onNoteOn = { vm.onVirtualNote(it, true) },
                     onNoteOff = { vm.onVirtualNote(it, false) },
                     modifier = Modifier.fillMaxWidth().height(150.dp),
+                    scroll = keyScroll,
                 )
                 HintLine(ui.hands, p, ui.mode, Modifier.navigationBarsPadding())
             }
@@ -208,12 +226,18 @@ fun PlayerScreen(container: AppContainer, songId: Long, onBack: () -> Unit, onOp
     }
 }
 
+/**
+ * Thanh điều khiển gọn một dòng (theo theme-preview.html, phần 6):
+ * Wait/Play · ◀ Ô x/y ▶ · tempo · khuông nhạc/nốt rơi · tay ... ⋯ · ↻ · ▶/⏸.
+ * Các tuỳ chọn ít dùng (Loop, mức hợp âm, hiển thị số ô nhịp / số ngón tay) nằm trong menu ⋯.
+ */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun Controls(
     ui: PlayerUiState,
     onMode: (PracticeMode) -> Unit,
     onHands: (HandSelection) -> Unit,
+    onViewMode: (SheetViewMode) -> Unit,
     onTempo: () -> Unit,
     onLoop: () -> Unit,
     onRestartBeginning: () -> Unit,
@@ -226,51 +250,60 @@ private fun Controls(
     onNextMeasure: () -> Unit,
 ) {
     Row(
-        Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(horizontal = 16.dp, vertical = 8.dp),
+        Modifier.fillMaxWidth().padding(start = 12.dp, end = 8.dp, top = 6.dp, bottom = 6.dp),
         verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(10.dp),
     ) {
-        val modes = listOf(PracticeMode.WAIT to "Wait", PracticeMode.PLAY to "Play")
-        SingleChoiceSegmentedButtonRow {
-            modes.forEachIndexed { i, (mode, label) ->
-                SegmentedButton(
-                    selected = ui.mode == mode,
-                    onClick = { onMode(mode) },
-                    shape = SegmentedButtonDefaults.itemShape(i, modes.size),
-                ) { Text(label) }
+        Row(
+            Modifier.weight(1f).horizontalScroll(rememberScrollState()),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            val modes = listOf(PracticeMode.WAIT to "Wait", PracticeMode.PLAY to "Play")
+            SingleChoiceSegmentedButtonRow {
+                modes.forEachIndexed { i, (mode, label) ->
+                    SegmentedButton(
+                        selected = ui.mode == mode,
+                        onClick = { onMode(mode) },
+                        shape = SegmentedButtonDefaults.itemShape(i, modes.size),
+                        icon = {},
+                    ) { Text(label) }
+                }
+            }
+            MeasureNav(ui, onPrevMeasure, onNextMeasure)
+            FilterChip(
+                selected = true,
+                onClick = onTempo,
+                label = { Text("${ui.tempo.displayBpm} · ${ui.tempo.percent}%") },
+                leadingIcon = { Icon(Icons.Default.Speed, "Tempo") },
+            )
+            val views = listOf(
+                Triple(SheetViewMode.SHEET, Icons.Default.LibraryMusic, "Khuông nhạc"),
+                Triple(SheetViewMode.FALL, Icons.Default.VerticalAlignBottom, "Nốt rơi"),
+            )
+            SingleChoiceSegmentedButtonRow {
+                views.forEachIndexed { i, (mode, icon, label) ->
+                    SegmentedButton(
+                        selected = ui.viewMode == mode,
+                        onClick = { onViewMode(mode) },
+                        shape = SegmentedButtonDefaults.itemShape(i, views.size),
+                        icon = {},
+                    ) { Icon(icon, label) }
+                }
+            }
+            val hands = listOf(HandSelection.LEFT to "Trái", HandSelection.BOTH to "2 tay", HandSelection.RIGHT to "Phải")
+            SingleChoiceSegmentedButtonRow {
+                hands.forEachIndexed { i, (h, label) ->
+                    SegmentedButton(
+                        selected = ui.hands == h,
+                        onClick = { onHands(h) },
+                        shape = SegmentedButtonDefaults.itemShape(i, hands.size),
+                        icon = {},
+                    ) { Text(label) }
+                }
             }
         }
-        MeasureNav(ui, onPrevMeasure, onNextMeasure)
-        val hands = listOf(HandSelection.LEFT to "Trái", HandSelection.BOTH to "Cả hai", HandSelection.RIGHT to "Phải")
-        SingleChoiceSegmentedButtonRow {
-            hands.forEachIndexed { i, (h, label) ->
-                SegmentedButton(
-                    selected = ui.hands == h,
-                    onClick = { onHands(h) },
-                    shape = SegmentedButtonDefaults.itemShape(i, hands.size),
-                ) { Text(label) }
-            }
-        }
-        FilterChip(
-            selected = true,
-            onClick = onTempo,
-            label = { Text(ui.tempo.label) },
-            leadingIcon = { Icon(Icons.Default.Speed, null) },
-        )
-        FilterChip(
-            selected = ui.loop != null,
-            onClick = onLoop,
-            label = { Text(ui.loop?.let { "Ô ${it.startMeasure + 1} → ${it.endMeasure + 1}" } ?: "Loop") },
-            leadingIcon = { Icon(Icons.Default.Repeat, null) },
-        )
-        DisplayMenu(
-            showMeasureNumbers = ui.showMeasureNumbers,
-            showFingerings = ui.showFingerings,
-            onShowMeasureNumbers = onShowMeasureNumbers,
-            onShowFingerings = onShowFingerings,
-        )
-        ChordMenu(ui.chordWindowMs, onChordWindow)
-        Spacer(Modifier.width(8.dp))
+        Spacer(Modifier.width(4.dp))
+        MoreMenu(ui, onLoop, onChordWindow, onShowMeasureNumbers, onShowFingerings)
         RestartMenu(ui, onRestartBeginning, onRestartMeasure)
         if (ui.mode == PracticeMode.PLAY) {
             FilledIconButton(onClick = onTogglePlay) {
@@ -280,35 +313,68 @@ private fun Controls(
     }
 }
 
-/** Nút "Hiển thị": bật/tắt số ô nhịp và số ngón tay trên sheet. */
+/**
+ * Menu ⋯: Loop đoạn, mức kiểm tra hợp âm cùng lúc, hiển thị số ô nhịp / số ngón tay.
+ * Có chấm cam khi đang bật Loop hoặc mức hợp âm khác mặc định, để không quên tuỳ chọn đang bật.
+ */
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
-private fun DisplayMenu(
-    showMeasureNumbers: Boolean,
-    showFingerings: Boolean,
+private fun MoreMenu(
+    ui: PlayerUiState,
+    onLoop: () -> Unit,
+    onChordWindow: (Int) -> Unit,
     onShowMeasureNumbers: (Boolean) -> Unit,
     onShowFingerings: (Boolean) -> Unit,
 ) {
     var open by remember { mutableStateOf(false) }
+    val flagged = ui.loop != null || ui.chordWindowMs != ChordTiming.DEFAULT_MS
     Box {
-        FilterChip(
-            selected = showMeasureNumbers || showFingerings,
-            onClick = { open = true },
-            label = { Text("Hiển thị") },
-            leadingIcon = { Icon(Icons.Default.Visibility, null) },
-        )
+        IconButton(onClick = { open = true }) {
+            BadgedBox(badge = { if (flagged) Badge(containerColor = MaterialTheme.colorScheme.primary) }) {
+                Icon(Icons.Default.MoreHoriz, "Tuỳ chọn khác")
+            }
+        }
         DropdownMenu(expanded = open, onDismissRequest = { open = false }) {
+            MenuHeader("Loop đoạn")
+            DropdownMenuItem(
+                text = { Text(ui.loop?.let { "Ô ${it.startMeasure + 1} → ${it.endMeasure + 1}" } ?: "Tắt") },
+                leadingIcon = { Icon(Icons.Default.Repeat, null) },
+                trailingIcon = { Text("Chọn…", color = MaterialTheme.colorScheme.primary) },
+                onClick = { open = false; onLoop() },
+            )
+            HorizontalDivider()
+            MenuHeader("Hợp âm phải đánh cùng lúc")
+            ChordTiming.OPTIONS_MS.forEach { ms ->
+                DropdownMenuItem(
+                    text = { Text(chordOptionLabel(ms)) },
+                    leadingIcon = { RadioButton(selected = ms == ui.chordWindowMs, onClick = null) },
+                    onClick = { onChordWindow(ms); open = false },
+                )
+            }
+            HorizontalDivider()
+            MenuHeader("Hiển thị trên khuông")
             DropdownMenuItem(
                 text = { Text("Số ô nhịp") },
-                leadingIcon = { Checkbox(checked = showMeasureNumbers, onCheckedChange = null) },
-                onClick = { onShowMeasureNumbers(!showMeasureNumbers) },
+                leadingIcon = { Checkbox(checked = ui.showMeasureNumbers, onCheckedChange = null) },
+                onClick = { onShowMeasureNumbers(!ui.showMeasureNumbers) },
             )
             DropdownMenuItem(
                 text = { Text("Số ngón tay") },
-                leadingIcon = { Checkbox(checked = showFingerings, onCheckedChange = null) },
-                onClick = { onShowFingerings(!showFingerings) },
+                leadingIcon = { Checkbox(checked = ui.showFingerings, onCheckedChange = null) },
+                onClick = { onShowFingerings(!ui.showFingerings) },
             )
         }
     }
+}
+
+@Composable
+private fun MenuHeader(text: String) {
+    Text(
+        text,
+        Modifier.padding(start = 16.dp, end = 16.dp, top = 10.dp, bottom = 4.dp),
+        style = MaterialTheme.typography.labelMedium,
+        color = MaterialTheme.colorScheme.onSurfaceVariant,
+    )
 }
 
 /** ↻ Chơi lại: mở menu chọn về đầu ô đang tập hoặc về đầu bài (khi Loop: về đầu đoạn Loop). */
@@ -354,35 +420,6 @@ private fun MeasureNav(ui: PlayerUiState, onPrev: () -> Unit, onNext: () -> Unit
             color = if (ui.loop != null) MaterialTheme.colorScheme.onSurfaceVariant else MaterialTheme.colorScheme.onSurface,
         )
         IconButton(onClick = onNext, enabled = ui.canNextMeasure) { Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, "Ô sau") }
-    }
-}
-
-/** Nút "Hợp âm": chọn mức kiểm tra các nốt của hợp âm có được đánh cùng lúc không. */
-@Composable
-private fun ChordMenu(windowMs: Int, onSelect: (Int) -> Unit) {
-    var open by remember { mutableStateOf(false) }
-    Box {
-        FilterChip(
-            selected = windowMs > 0,
-            onClick = { open = true },
-            label = { Text(if (windowMs > 0) "Hợp âm ≤ $windowMs ms" else "Hợp âm: tắt") },
-            leadingIcon = { Icon(Icons.Default.Timer, null) },
-        )
-        DropdownMenu(expanded = open, onDismissRequest = { open = false }) {
-            Text(
-                "Các nốt của hợp âm phải đánh cùng lúc",
-                Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
-                style = MaterialTheme.typography.labelLarge,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
-            ChordTiming.OPTIONS_MS.forEach { ms ->
-                DropdownMenuItem(
-                    text = { Text(chordOptionLabel(ms)) },
-                    leadingIcon = { RadioButton(selected = ms == windowMs, onClick = null) },
-                    onClick = { onSelect(ms); open = false },
-                )
-            }
-        }
     }
 }
 

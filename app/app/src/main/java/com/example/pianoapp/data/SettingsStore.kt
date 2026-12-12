@@ -46,6 +46,13 @@ class SettingsStore(private val context: Context) {
     /** Khoảng thời gian (ms) cho phép giữa các nốt của hợp âm; 0 = không kiểm tra. Áp dụng cho mọi bài. */
     val chordWindowMs: Flow<Int> = context.dataStore.data.map { it[KEY_CHORD_WINDOW] ?: com.example.pianoapp.engine.ChordTiming.DEFAULT_MS }
 
+    /** Kiểu hiển thị ở màn chơi: "SHEET" (khuông nhạc) hoặc "FALL" (nốt rơi). Áp dụng cho mọi bài. */
+    val viewMode: Flow<String> = context.dataStore.data.map { it[KEY_VIEW_MODE] ?: "SHEET" }
+
+    suspend fun setViewMode(mode: String) {
+        context.dataStore.edit { it[KEY_VIEW_MODE] = mode }
+    }
+
     suspend fun setChordWindowMs(ms: Int) {
         context.dataStore.edit { it[KEY_CHORD_WINDOW] = ms }
     }
@@ -64,5 +71,6 @@ class SettingsStore(private val context: Context) {
         val KEY_MEASURE_NUMBERS = booleanPreferencesKey("show_measure_numbers")
         val KEY_FINGERINGS = booleanPreferencesKey("show_fingerings")
         val KEY_CHORD_WINDOW = intPreferencesKey("chord_window_ms")
+        val KEY_VIEW_MODE = stringPreferencesKey("view_mode")
     }
 }

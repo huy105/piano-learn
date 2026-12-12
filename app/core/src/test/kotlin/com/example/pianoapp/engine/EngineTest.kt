@@ -225,6 +225,19 @@ class EngineTest {
         loop = loop != null,
     )
 
+    @Test fun `play position for falling notes`() {
+        val e = playEngine()
+        assertEquals(-2.0, e.positionBeat(0.0), 1e-9)   // chưa bắt đầu: trước nốt đầu 2 phách lead-in
+        e.start(0.0)
+        assertEquals(-2.0, e.positionBeat(0.0), 1e-9)
+        assertEquals(0.0, e.positionBeat(1000.0), 1e-9) // hết lead-in: nốt đầu chạm vạch
+        assertEquals(1.0, e.positionBeat(1500.0), 1e-9)
+        e.pause(1500.0)
+        assertEquals(1.0, e.positionBeat(4000.0), 1e-9) // tạm dừng: đứng yên
+        e.resume(4000.0)
+        assertEquals(2.0, e.positionBeat(4500.0), 1e-9)
+    }
+
     @Test fun `play mode grades perfect good and wrong`() {
         val e = playEngine()
         e.start(0.0)
