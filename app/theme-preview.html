@@ -32,6 +32,7 @@
     --note-target: #FFB877;   /* phím cần bấm */
     --note-correct: #2E9E5B;  /* bấm đúng */
     --note-wrong: #E5484D;    /* bấm sai */
+    --hand-left: #2F7DD1;     /* nốt rơi tay trái */
     --cursor: rgba(255,122,0,.22);
     --key-white: #FFFFFF;
     --key-black: #221A15;
@@ -62,6 +63,7 @@
     --note-target: #B85F12;
     --note-correct: #3DBE72;
     --note-wrong: #FF6369;
+    --hand-left: #6FA8EC;
     --cursor: rgba(255,182,138,.22);
     --key-white: #F3E9E3;
     --key-black: #0E0906;
@@ -153,6 +155,28 @@
   .sheet { background: #FFFDFB; padding: 10px 16px; }
   .chip-menu { position: relative; display: inline-block; }
   .chip-menu > .chip { cursor: pointer; }
+  /* ---------- Thanh điều khiển gọn (1 dòng) ---------- */
+  .controls.compact { flex-wrap: nowrap; gap: 8px; padding: 8px 12px; position: relative; }
+  .seg.sm button { padding: 6px 12px; font-size: 13px; }
+  .chip.sm { padding: 6px 10px; font-size: 13px; white-space: nowrap; }
+  .chip.sm small { opacity: .7; margin-left: 2px; }
+  .mnav { display: inline-flex; align-items: center; border: 1px solid var(--outline); border-radius: 999px; overflow: hidden; font-size: 13px; }
+  .mnav button { border: none; background: transparent; color: var(--primary); width: 30px; height: 30px; cursor: pointer; font-size: 12px; }
+  .mnav button:disabled { color: var(--outline-variant); cursor: default; }
+  .mnav span { padding: 0 6px; font-weight: 600; white-space: nowrap; min-width: 46px; text-align: center; }
+  .btn.more { position: relative; font-size: 22px; }
+  .btn.more .badge { position: absolute; top: 6px; right: 6px; width: 8px; height: 8px; border-radius: 50%; background: var(--primary); display: none; }
+  .btn.more .badge.on { display: block; }
+  .menu.right { left: auto; right: 0; }
+  .menu-sep { height: 1px; background: var(--outline-variant); margin: 6px 0; }
+  .menu-row { display: flex; align-items: center; gap: 10px; padding: 10px 16px; font-size: 14px; }
+  .menu-row .switch { margin-left: auto; width: 36px; height: 20px; border-radius: 999px; background: var(--outline-variant); position: relative; cursor: pointer; }
+  .menu-row .switch::after { content: ""; position: absolute; top: 3px; left: 3px; width: 14px; height: 14px; border-radius: 50%; background: #fff; transition: left .15s; }
+  .menu-row .switch.on { background: var(--primary); }
+  .menu-row .switch.on::after { left: 19px; }
+  .menu-item { padding: 10px 16px; font-size: 14px; cursor: pointer; white-space: nowrap; }
+  .menu-item:hover { background: var(--surface-container-high); }
+
   .menu { position: absolute; top: calc(100% + 6px); left: 0; z-index: 5; min-width: 260px; display: none;
           background: var(--surface-container); border-radius: 12px; padding: 6px 0;
           box-shadow: 0 6px 18px #0003; }
@@ -166,6 +190,28 @@
   .hintline.late { color: var(--note-wrong); font-weight: 600; }
   .hintline .screen-on { margin-left: auto; font-size: 12px; white-space: nowrap; opacity: .8; }
   [data-theme="dark"] .sheet { background: #F3E9E3; }
+
+  /* ---------- Nốt rơi ---------- */
+  .fall { position: relative; height: 310px; overflow: hidden; background: #1E1814; }
+  .fall[hidden] { display: none; }
+  .fall .lane { position: absolute; top: 0; bottom: 0; width: 1px; background: #ffffff14; }
+  .fall .lane.c { background: #ffffff30; }
+  .fall .hit { position: absolute; left: 0; right: 0; bottom: 0; height: 4px; background: var(--primary);
+               box-shadow: 0 0 14px var(--primary); }
+  .fall .bar { position: absolute; border-radius: 6px; display: flex; align-items: flex-end; justify-content: center;
+               font: 600 11px/1 system-ui, sans-serif; color: #fff; padding-bottom: 4px; box-sizing: border-box;
+               transition: background .12s, box-shadow .12s, opacity .2s; }
+  .fall .bar.R { background: var(--primary); color: var(--on-primary, #fff); }
+  .fall .bar.L { background: var(--hand-left); }
+  .fall .bar.dim { opacity: .22; }
+  .fall .bar.active { box-shadow: 0 0 0 2px #fff, 0 0 16px var(--primary); }
+  .fall .bar.correct { background: var(--note-correct); color: #fff; }
+  .fall .bar.wrong { background: var(--note-wrong); color: #fff; }
+  .fall .beatline { position: absolute; left: 0; right: 0; height: 1px; background: #ffffff1c; }
+  .fall .beatline.bar-start { background: #ffffff40; }
+  .fall .mlabel { position: absolute; left: 6px; font: 600 11px system-ui, sans-serif; color: #ffffff80; }
+  .handkey { display: inline-flex; gap: 14px; font-size: 13px; }
+  .handkey i { display: inline-block; width: 14px; height: 14px; border-radius: 4px; margin-right: 6px; vertical-align: -2px; }
 
   /* ---------- Keyboard ---------- */
   .keyboard { position: relative; height: 150px; display: flex; background: var(--surface-container-high); padding: 6px 6px 8px; user-select: none; }
@@ -332,7 +378,9 @@
   <!-- ===== 6. Player screen ===== -->
   <section>
     <h2>6. Màn hình chơi (tablet ngang)</h2>
-    <p class="sub">Khuông đôi: khoá Sol cho tay phải, khoá Fa cho tay trái. Bấm phím trên bàn phím để thử: đúng là xanh, sai là đỏ. Đổi "Trái / Cả hai / Phải" để luyện từng tay; tay không luyện sẽ bị làm mờ. Với hợp âm, phải bấm đủ các nốt thì mới đi tiếp. Nút "⏱ Hợp âm" chọn mức kiểm tra đánh cùng lúc: thử bấm C3 rồi đợi 1 giây mới bấm G3 để xem báo lỗi; trên máy tính có thể bấm nhiều phím cùng lúc bằng cảm ứng.</p>
+    <p class="sub">Khuông đôi: khoá Sol cho tay phải, khoá Fa cho tay trái. Bấm phím trên bàn phím để thử: đúng là xanh, sai là đỏ. Đổi "Trái / Cả hai / Phải" để luyện từng tay; tay không luyện sẽ bị làm mờ. Với hợp âm, phải bấm đủ các nốt thì mới đi tiếp. Mức kiểm tra đánh cùng lúc nằm trong menu ⋯: thử bấm C3 rồi đợi 1 giây mới bấm G3 để xem báo lỗi; trên máy tính có thể bấm nhiều phím cùng lúc bằng cảm ứng.</p>
+    <p class="sub"><b>Thanh điều khiển gọn một dòng:</b> Wait/Play · ◀ Ô x/y ▶ · tempo · 🎼/⬇ (khuông nhạc hoặc nốt rơi) · Trái/2 tay/Phải, bên phải là ⋯ (Loop, mức hợp âm, hiển thị số ô nhịp và số ngón tay; có chấm cam khi đang bật Loop hoặc đổi mức hợp âm), ↻ (về đầu ô hoặc đầu bài) và ⏸. Rê chuột lên nút biểu tượng để xem tên.</p>
+    <p class="sub">Nút 🎼/⬇ đổi kiểu hiển thị. Ở chế độ <b>Nốt rơi</b>, mỗi nốt là một thanh rơi từ trên xuống, thẳng hàng với phím cần bấm; thanh càng dài thì nốt ngân càng lâu, trên thanh ghi tên nốt. Tay phải màu cam, tay trái màu xanh dương. Ở Wait mode, thanh dừng lại khi chạm vạch sáng trên bàn phím và chờ bạn bấm đúng mới rơi tiếp. Chấm đúng/sai, chọn tay, hợp âm cùng lúc giữ nguyên như khuông nhạc.</p>
     <div class="device">
       <div class="screen">
         <div class="appbar">
@@ -340,28 +388,45 @@
           <div class="title">Ode to Joy – Beethoven</div>
           <span class="status"><span class="dot ok"></span>Roland FP-30X</span>
         </div>
-        <div class="controls">
-          <div class="seg toggle"><button class="on">Wait</button><button>Play</button></div>
-          <div class="seg toggle" id="handSeg"><button data-h="left">🖐 Trái</button><button data-h="both" class="on">Cả hai</button><button data-h="right">Phải 🖐</button></div>
-          <span class="chip on">♩ 90 BPM (75%)</span>
-          <span class="chip">🔁 Loop</span>
-          <div class="chip-menu" id="chordMenu">
-            <span class="chip on" id="chordChip">⏱ Hợp âm ≤ 200 ms</span>
-            <div class="menu" id="chordMenuList">
-              <div class="menu-title">Các nốt của hợp âm phải đánh cùng lúc</div>
+        <div class="controls compact">
+          <div class="seg toggle sm"><button class="on">Wait</button><button>Play</button></div>
+          <div class="mnav" title="Chuyển ô nhịp">
+            <button id="mPrev" aria-label="Ô trước">◀</button><span id="mLabel">Ô 1/4</span><button id="mNext" aria-label="Ô sau">▶</button>
+          </div>
+          <span class="chip on sm" title="Tempo">♩ 90 <small>75%</small></span>
+          <div class="seg toggle sm" id="viewSeg"><button data-v="sheet" class="on" title="Khuông nhạc">🎼</button><button data-v="fall" title="Nốt rơi">⬇</button></div>
+          <div class="seg toggle sm" id="handSeg"><button data-h="left" title="Tay trái">Trái</button><button data-h="both" class="on" title="Cả hai tay">2 tay</button><button data-h="right" title="Tay phải">Phải</button></div>
+          <span style="flex:1"></span>
+          <div class="chip-menu">
+            <button class="btn btn-text btn-icon more" id="moreBtn" title="Tuỳ chọn khác">⋯<i class="badge" id="moreBadge"></i></button>
+            <div class="menu right" id="moreList">
+              <div class="menu-title">Loop đoạn</div>
+              <div class="menu-row">🔁 <span>Ô 1 → 4</span><span class="switch" id="loopSw"></span></div>
+              <div class="menu-sep"></div>
+              <div class="menu-title">Hợp âm phải đánh cùng lúc</div>
               <label><input type="radio" name="chordWin" value="0">Tắt (đánh lần lượt cũng được)</label>
               <label><input type="radio" name="chordWin" value="100">Chặt: trong 100 ms</label>
               <label><input type="radio" name="chordWin" value="200" checked>Vừa: trong 200 ms</label>
               <label><input type="radio" name="chordWin" value="400">Dễ: trong 400 ms</label>
+              <div class="menu-sep"></div>
+              <div class="menu-title">Hiển thị trên khuông</div>
+              <label><input type="checkbox" checked>Số ô nhịp</label>
+              <label><input type="checkbox" checked>Số ngón tay</label>
             </div>
           </div>
-          <span style="flex:1"></span>
-          <button class="btn btn-tonal btn-icon">↻</button>
+          <div class="chip-menu">
+            <button class="btn btn-tonal btn-icon" id="restartBtn" title="Chơi lại">↻</button>
+            <div class="menu right" id="restartList">
+              <div class="menu-item" data-r="measure" id="restartMeasure">Về đầu ô 1</div>
+              <div class="menu-item" data-r="song">Về đầu bài</div>
+            </div>
+          </div>
           <button class="btn btn-filled btn-icon">⏸</button>
         </div>
-        <div class="sheet">
+        <div class="sheet" id="sheetView">
           <svg id="staff" viewBox="0 0 1000 290" width="100%" height="290"></svg>
         </div>
+        <div class="fall" id="fallView" hidden></div>
         <div class="keyboard" id="keyboard"></div>
         <div class="hintline" id="hintLine"><span id="hintText"></span><span class="screen-on">☀ Màn hình luôn sáng khi đang tập</span></div>
       </div>
@@ -370,6 +435,7 @@
       <span><i style="background:var(--note-target)"></i>Cần bấm</span>
       <span><i style="background:var(--note-correct)"></i>Bấm đúng</span>
       <span><i style="background:var(--note-wrong)"></i>Bấm sai</span>
+      <span class="handkey"><span><i style="background:var(--primary)"></i>Nốt rơi tay phải</span><span><i style="background:var(--hand-left)"></i>Nốt rơi tay trái</span></span>
       <span id="stepInfo"></span>
     </div>
   </section>
@@ -541,7 +607,7 @@ function drawNote(p, h, i, whole){
   return s + "</g>";
 }
 
-function drawStaff(){
+function drawSheet(){
   let s = "";
   for (let i=0;i<5;i++) {
     s += `<line x1="40" x2="980" y1="${T_TOP+i*GAP}" y2="${T_TOP+i*GAP}" stroke="#2228" stroke-width="1.2"/>`;
@@ -567,6 +633,81 @@ function drawStaff(){
   Object.entries(LH).forEach(([i, ps]) => ps.forEach(p => s += drawNote(p, "L", +i, true)));
   staff.innerHTML = s;
 }
+
+/* ---------- Nốt rơi (kiểu piano roll) ---------- */
+let view = "sheet";
+const fall = document.getElementById("fallView");
+const PPB = 78;                         // pixel cho 1 phách
+let scrollBeat = 0, fallBars = [], fallLines = [], rafId = null;
+// mỗi nốt: { p, h, i, start (phách), dur (phách) }
+function allNotes(){
+  const out = [];
+  RH.forEach((p,i) => out.push({ p, h:"R", i, start:i, dur: i===RH.length-1 ? 2 : 1 }));
+  Object.entries(LH).forEach(([i, ps]) => ps.forEach(p => out.push({ p, h:"L", i:+i, start:+i, dur:4 })));
+  return out;
+}
+function keyBox(m){                     // vị trí phím (so với bàn phím = so với vùng nốt rơi)
+  const k = keyEls[m]; if (!k) return null;
+  return { x: k.offsetLeft, w: k.offsetWidth, black: k.classList.contains("bkey") };
+}
+function drawFall(){
+  if (view !== "fall") return;
+  fall.innerHTML = ""; fallBars = []; fallLines = [];
+  // làn dọc theo phím trắng, đậm hơn ở nốt Đô
+  whites.forEach(m => { const b = keyBox(m); if (!b) return;
+    const l = document.createElement("div"); l.className = "lane" + (names[m%12]==="C" ? " c" : "");
+    l.style.left = b.x + "px"; fall.appendChild(l); });
+  // vạch phách và số ô nhịp
+  for (let beat = 0; beat <= RH.length + 1; beat++) {
+    const l = document.createElement("div"); l.className = "beatline" + (beat % 4 === 0 ? " bar-start" : "");
+    fall.appendChild(l); fallLines.push({ el: l, beat });
+    if (beat % 4 === 0 && beat < RH.length) {
+      const t = document.createElement("div"); t.className = "mlabel"; t.textContent = "Ô " + (beat/4 + 1);
+      fall.appendChild(t); fallLines.push({ el: t, beat, label: true });
+    }
+  }
+  const st = steps[cur];
+  allNotes().forEach(n => {
+    const b = keyBox(n.p); if (!b) return;
+    const el = document.createElement("div");
+    const practiced = hand==="both" || (hand==="right" && n.h==="R") || (hand==="left" && n.h==="L");
+    const state = noteStates[`${n.h}${n.i}-${n.p}`];
+    const active = st && st.i === n.i && st.notes.some(x => x.p===n.p && x.h===n.h);
+    el.className = `bar ${n.h}` + (practiced ? "" : " dim") + (state ? " " + state : "") + (active && !state ? " active" : "");
+    const pad = b.black ? 1 : 3;
+    el.style.left = (b.x + pad) + "px"; el.style.width = (b.w - pad*2) + "px";
+    el.style.height = (n.dur*PPB - 4) + "px";
+    el.textContent = noteName(n.p);
+    fall.appendChild(el); fallBars.push({ el, n });
+  });
+  const hit = document.createElement("div"); hit.className = "hit"; fall.appendChild(hit);
+  positionFall();
+  if (!rafId) rafId = requestAnimationFrame(animateFall);
+}
+function positionFall(){
+  const H = fall.clientHeight;
+  fallBars.forEach(({el, n}) => { el.style.top = (H - (n.start - scrollBeat + n.dur) * PPB + 2) + "px"; });
+  fallLines.forEach(({el, beat, label}) => { el.style.top = (H - (beat - scrollBeat) * PPB - (label ? 16 : 0)) + "px"; });
+}
+function animateFall(){
+  rafId = null;
+  if (view !== "fall") return;
+  const target = steps[cur] ? steps[cur].i : RH.length + 1;   // Wait mode: dừng khi nốt cần bấm chạm vạch
+  const d = target - scrollBeat;
+  scrollBeat = Math.abs(d) < 0.002 ? target : scrollBeat + d * 0.14;
+  positionFall();
+  if (scrollBeat !== target) rafId = requestAnimationFrame(animateFall);
+}
+function drawStaff(){ drawSheet(); drawFall(); }
+
+document.querySelectorAll("#viewSeg button").forEach(b => b.addEventListener("click", () => {
+  view = b.dataset.v;
+  document.querySelectorAll("#viewSeg button").forEach(x => x.classList.toggle("on", x === b));
+  document.getElementById("sheetView").hidden = view !== "sheet";
+  fall.hidden = view !== "fall";
+  scrollBeat = steps[cur] ? steps[cur].i - 3 : 0;     // cho nốt rơi vào từ trên
+  drawFall();
+}));
 
 /* ---------- Bàn phím ảo C2..B5 ---------- */
 const kb = document.getElementById("keyboard");
@@ -644,21 +785,52 @@ function press(m){
 }
 
 document.querySelectorAll("#handSeg button").forEach(b => b.addEventListener("click", () => {
-  hand = b.dataset.h; buildSteps(); drawStaff(); refreshKeys();
+  hand = b.dataset.h; buildSteps(); scrollBeat = (steps[0]?.i ?? 0) - 3; drawStaff(); refreshKeys();
 }));
-window.addEventListener("resize", placeBlacks);
+window.addEventListener("resize", () => { placeBlacks(); drawFall(); });
 
-const chordChip = document.getElementById("chordChip"), chordList = document.getElementById("chordMenuList");
-chordChip.onclick = e => { e.stopPropagation(); chordList.classList.toggle("open"); };
-chordList.onclick = e => e.stopPropagation();
-document.addEventListener("click", () => chordList.classList.remove("open"));
+const moreBtn = document.getElementById("moreBtn"), moreList = document.getElementById("moreList");
+const restartBtn = document.getElementById("restartBtn"), restartList = document.getElementById("restartList");
+function toggleMenu(list, e){ e.stopPropagation(); const o = !list.classList.contains("open");
+  document.querySelectorAll(".menu.open").forEach(m => m.classList.remove("open")); list.classList.toggle("open", o); }
+moreBtn.onclick = e => toggleMenu(moreList, e);
+restartBtn.onclick = e => toggleMenu(restartList, e);
+[moreList, restartList].forEach(l => l.onclick = e => e.stopPropagation());
+document.addEventListener("click", () => document.querySelectorAll(".menu.open").forEach(m => m.classList.remove("open")));
+let loopOn = false;
+function updateBadge(){ document.getElementById("moreBadge").classList.toggle("on", loopOn || chordWin !== 200); }
+document.getElementById("loopSw").onclick = e => { loopOn = !loopOn; e.target.classList.toggle("on", loopOn); updateBadge(); };
 document.querySelectorAll('input[name="chordWin"]').forEach(r => r.onchange = () => {
-  chordWin = +r.value;
-  chordChip.textContent = chordWin ? `⏱ Hợp âm ≤ ${chordWin} ms` : "⏱ Hợp âm: tắt";
-  chordChip.classList.toggle("on", chordWin > 0);
-  chordList.classList.remove("open");
+  chordWin = +r.value; updateBadge();
   buildSteps(); drawStaff(); refreshKeys();   // đổi mức thì bài chạy lại từ đầu, như trong app
 });
+
+/* Chuyển ô nhịp (4 phách mỗi ô) */
+const measureOf = st => Math.floor(st.i / 4);
+const N_MEASURES = Math.ceil(RH.length / 4);
+let fromMeasure = 0;
+function goMeasure(m){
+  fromMeasure = m;
+  buildSteps();
+  cur = Math.max(0, steps.findIndex(st => measureOf(st) >= m));
+  scrollBeat = (steps[cur]?.i ?? 0) - 3;
+  drawStaff(); refreshKeys(); updateNav();
+}
+function updateNav(){
+  const m = steps[cur] ? measureOf(steps[cur]) : N_MEASURES - 1;
+  document.getElementById("mLabel").textContent = `Ô ${m+1}/${N_MEASURES}`;
+  document.getElementById("mPrev").disabled = m <= 0;
+  document.getElementById("mNext").disabled = m >= N_MEASURES - 1;
+  document.getElementById("restartMeasure").textContent = `Về đầu ô ${m+1}`;
+}
+document.getElementById("mPrev").onclick = () => { const m = steps[cur] ? measureOf(steps[cur]) : N_MEASURES; goMeasure(Math.max(0, m-1)); };
+document.getElementById("mNext").onclick = () => { const m = steps[cur] ? measureOf(steps[cur]) : N_MEASURES-1; goMeasure(Math.min(N_MEASURES-1, m+1)); };
+restartList.querySelectorAll(".menu-item").forEach(it => it.onclick = () => {
+  restartList.classList.remove("open");
+  goMeasure(it.dataset.r === "song" ? 0 : (steps[cur] ? measureOf(steps[cur]) : fromMeasure));
+});
+const _refreshKeys = refreshKeys;
+refreshKeys = function(){ _refreshKeys(); updateNav(); };
 
 renderPalette();
 setBpm(90);
