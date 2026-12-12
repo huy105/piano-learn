@@ -36,6 +36,10 @@
   let stepNotes = [];           // index bước -> các Note (nguồn) của bước đó, để tô màu bước bất kỳ
   const marks = new Map();      // index bước -> {"midi": màu} đã xong
   let correctColor = "#2E9E5B";
+  let cursorColor = "#FF7A00";
+  // setOptions() của OSMD đặt lại con trỏ về màu xanh lá mặc định nếu không truyền cursorsOptions,
+  // nên luôn truyền kèm màu con trỏ của app.
+  const cursorsOptions = () => [{ type: 0, color: cursorColor, alpha: 0.35, follow: true }];
   // Bật/tắt số ô nhịp và số ngón tay (đổi từ màn hình chơi)
   let display = { measureNumbers: true, fingerings: true };
 
@@ -45,6 +49,7 @@
     return {
       drawMeasureNumbers: display.measureNumbers,
       measureNumberInterval: 1, // in số ở mọi ô để khớp với nút Loop ("Ô 5 → 8")
+      cursorsOptions: cursorsOptions(),
     };
   }
 
@@ -264,6 +269,8 @@
       }
     },
     setCursorColor(hex) {
+      cursorColor = hex;
+      if (osmd) osmd.cursorsOptions = cursorsOptions();
       if (osmd && osmd.cursor && osmd.cursor.CursorOptions) {
         osmd.cursor.CursorOptions = Object.assign({}, osmd.cursor.CursorOptions, { color: hex });
         if (loaded) osmd.cursor.update();
@@ -282,7 +289,7 @@
       drawPartNames: false,
       drawCredits: false,
       followCursor: true,
-      cursorsOptions: [{ type: 0, color: "#FF7A00", alpha: 0.35, follow: true }],
+      cursorsOptions: cursorsOptions(),
     });
     let resizeTimer = null;
     window.addEventListener("resize", () => {

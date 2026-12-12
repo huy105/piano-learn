@@ -1,5 +1,6 @@
 package com.example.pianoapp.ui.player
 
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
@@ -41,6 +42,8 @@ import androidx.compose.material3.FilterChip
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.IconButtonDefaults
+import androidx.compose.material3.OutlinedIconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.RadioButton
 import androidx.compose.material3.SegmentedButton
@@ -304,6 +307,7 @@ private fun Controls(
         }
         Spacer(Modifier.width(4.dp))
         MoreMenu(ui, onLoop, onChordWindow, onShowMeasureNumbers, onShowFingerings)
+        Spacer(Modifier.width(4.dp))
         RestartMenu(ui, onRestartBeginning, onRestartMeasure)
         if (ui.mode == PracticeMode.PLAY) {
             FilledIconButton(onClick = onTogglePlay) {
@@ -329,7 +333,12 @@ private fun MoreMenu(
     var open by remember { mutableStateOf(false) }
     val flagged = ui.loop != null || ui.chordWindowMs != ChordTiming.DEFAULT_MS
     Box {
-        IconButton(onClick = { open = true }) {
+        // Viền như các nút khác trên thanh, để không chìm vào nền ở giao diện tối
+        OutlinedIconButton(
+            onClick = { open = true },
+            border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline),
+            colors = IconButtonDefaults.outlinedIconButtonColors(contentColor = MaterialTheme.colorScheme.onSurface),
+        ) {
             BadgedBox(badge = { if (flagged) Badge(containerColor = MaterialTheme.colorScheme.primary) }) {
                 Icon(Icons.Default.MoreHoriz, "Tuỳ chọn khác")
             }
@@ -382,7 +391,14 @@ private fun MenuHeader(text: String) {
 private fun RestartMenu(ui: PlayerUiState, onBeginning: () -> Unit, onMeasure: () -> Unit) {
     var open by remember { mutableStateOf(false) }
     Box {
-        FilledTonalIconButton(onClick = { open = true }) { Icon(Icons.Default.Refresh, "Chơi lại") }
+        // Nền primaryContainer: cam nhạt ở giao diện sáng, cam đậm ở giao diện tối (khác hẳn nút ⋯ và nền)
+        FilledTonalIconButton(
+            onClick = { open = true },
+            colors = IconButtonDefaults.filledTonalIconButtonColors(
+                containerColor = MaterialTheme.colorScheme.primaryContainer,
+                contentColor = MaterialTheme.colorScheme.onPrimaryContainer,
+            ),
+        ) { Icon(Icons.Default.Refresh, "Chơi lại") }
         DropdownMenu(expanded = open, onDismissRequest = { open = false }) {
             if (ui.loop == null) {
                 DropdownMenuItem(
