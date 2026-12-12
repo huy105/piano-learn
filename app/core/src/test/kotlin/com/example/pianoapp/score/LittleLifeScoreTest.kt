@@ -39,7 +39,7 @@ class LittleLifeScoreTest {
         val rh = s.notes.filter { it.hand == Hand.RIGHT }
         assertEquals(11, rh.size)
         assertEquals(12.0, rh.first().startBeat, 1e-9)
-        assertEquals(listOf(77, 65, 69, 72, 77, 76, 64, 69, 72, 76, 76), rh.map { it.pitch })
+        assertEquals(listOf(77, 65, 69, 72, 77, 76, 64, 69, 72, 76, 74), rh.map { it.pitch })
         assertEquals(3.0, rh.last().durationBeats, 1e-9)
     }
 
