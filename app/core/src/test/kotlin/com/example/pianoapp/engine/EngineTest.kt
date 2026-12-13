@@ -297,6 +297,27 @@ class EngineTest {
         assertTrue(e.state.value.stats.totalNotes >= 8)
     }
 
+    @Test fun `play mode loop waits before the next pass`() {
+        val e = playEngine(LoopRange(0, 0))
+        e.start(0.0)
+        var t = 0.0
+        while (e.state.value.stats.totalNotes < 8) { e.tick(t); t += 16.0 }
+        val restartAt = t - 16.0
+        // Ngay khi loop: đứng trước nốt đầu 2000 ms (= 4 phách ở tempo 120)
+        assertEquals(-4.0, e.positionBeat(restartAt), 1e-9)
+        assertEquals(0, e.state.value.stepIndex)
+        // Trong lúc nghỉ vẫn giữ màu của lượt vừa xong
+        assertTrue(e.state.value.marks.isNotEmpty())
+        e.tick(restartAt + 1000.0)
+        assertTrue(e.state.value.marks.isNotEmpty())
+        // Gần tới nốt đầu của lượt mới thì xoá
+        e.tick(restartAt + PlayModeEngine.DEFAULT_LOOP_GAP_MS - 100.0)
+        assertTrue(e.state.value.marks.isEmpty())
+        // Nốt đầu của lượt mới tới sau đúng 2000 ms
+        e.onInput(on(64, restartAt + PlayModeEngine.DEFAULT_LOOP_GAP_MS))
+        assertEquals(Grade.PERFECT, e.state.value.lastGrade)
+    }
+
     // ---------------- MIDI bytes ----------------
 
     @Test fun `midi event parser handles running status and velocity zero`() {

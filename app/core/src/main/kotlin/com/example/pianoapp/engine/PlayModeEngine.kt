@@ -14,7 +14,8 @@ import kotlin.math.abs
  * - Bước trôi qua quá [GOOD_MS] mà nốt chưa được bấm thì tính là trượt.
  * - Kiểm tra hợp âm cùng lúc ([chordWindowMs] > 0): nốt của hợp âm đến muộn hơn [chordWindowMs] so với nốt
  *   đầu tiên của hợp âm đó thì tính là sai (dù vẫn trong cửa sổ nhịp ±[GOOD_MS]).
- * - Có loop: tới `endBeat` thì quay về bước đầu, chạy liền mạch.
+ * - Có loop: tới `endBeat` thì chờ [loopGapMs] rồi quay về bước đầu. Trong lúc chờ vẫn giữ màu xanh/đỏ
+ *   của lượt vừa xong, tới gần nốt đầu của lượt mới mới xoá.
  *
  * Engine không tự chạy đồng hồ: UI gọi [tick] khoảng 60 lần/giây và truyền thời gian
  * (cùng đồng hồ với [NoteInput.timeMs]). Nhờ vậy test được mà không cần thời gian thật.
@@ -22,6 +23,7 @@ import kotlin.math.abs
  * @param endBeat beat kết thúc bài hoặc kết thúc đoạn loop
  * @param leadInBeats số phách chờ trước nốt đầu tiên
  * @param chordWindowMs khoảng thời gian cho phép giữa nốt đầu và nốt cuối của hợp âm; 0 = không kiểm tra
+ * @param loopGapMs thời gian nghỉ giữa hai lượt loop (ms), tính đến lúc nốt đầu của lượt mới chạm vạch
  */
 class PlayModeEngine(
     private val steps: List<Step>,
@@ -30,6 +32,7 @@ class PlayModeEngine(
     private val loop: Boolean = false,
     private val leadInBeats: Double = 2.0,
     private val chordWindowMs: Double = 0.0,
+    private val loopGapMs: Double = DEFAULT_LOOP_GAP_MS,
 ) : PracticeEngine {
 
     private val originBeat = steps.firstOrNull()?.startBeat ?: 0.0
@@ -38,6 +41,8 @@ class PlayModeEngine(
     private var startMs = 0.0
     private var pausedAtMs: Double? = null
     private var started = false
+    /** Đang nghỉ giữa hai lượt loop: còn giữ màu của lượt trước. */
+    private var keepLastPassMarks = false
 
     private val matched = Array(steps.size) { mutableSetOf<Int>() }
     private val missChecked = BooleanArray(steps.size)
@@ -72,6 +77,7 @@ class PlayModeEngine(
 
     override fun reset() {
         started = false
+        keepLastPassMarks = false
         pausedAtMs = null
         clearPass()
         _state.value = initialState()
@@ -154,14 +160,21 @@ class PlayModeEngine(
         // Hết bài / hết đoạn loop
         if (beatAt(nowMs) >= endBeat && missChecked.all { it }) {
             if (loop) {
-                startMs = nowMs - songMs(originBeat)
+                // Nghỉ [loopGapMs] rồi nốt đầu của lượt mới mới tới vạch
+                startMs = nowMs - songMs(originBeat) + loopGapMs
                 clearPass()
-                marks = emptyMap() // lượt loop mới: sheet sạch lại
+                keepLastPassMarks = true // giữ màu lượt vừa xong trong lúc nghỉ
                 stats = stats.copy(totalNotes = stats.totalNotes + totalNotesPerPass)
             } else {
                 _state.value = s.copy(stats = stats, marks = marks, finished = true, isRunning = false, currentStep = null, targetPitches = emptySet())
                 return
             }
+        }
+
+        // Hết lúc nghỉ (nốt đầu sắp vào cửa sổ chấm): xoá màu lượt trước, sheet sạch lại
+        if (keepLastPassMarks && nowMs - startMs >= expectedMs(0) - GOOD_MS) {
+            keepLastPassMarks = false
+            marks = emptyMap()
         }
 
         // Con trỏ tới bước khi còn [CURSOR_LEAD_MS] nữa là tới thời điểm của bước
@@ -246,5 +259,6 @@ class PlayModeEngine(
         const val PERFECT_MS = 80.0
         const val GOOD_MS = 200.0
         const val CURSOR_LEAD_MS = 100.0
+        const val DEFAULT_LOOP_GAP_MS = 2000.0
     }
 }
