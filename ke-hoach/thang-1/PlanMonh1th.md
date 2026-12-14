@@ -7,7 +7,7 @@
 
 **Thời lượng:** 90 phút/ngày, 6 ngày/tuần, 1 ngày nghỉ. Chia làm **2 phiên (45 + 45 phút) có nghỉ 10 phút ở giữa**, vì người mới tập liền 90 phút dễ mỏi tay và mất tập trung.
 
-> **Cần lưu ý 1:** [LittleLife.md](../../bai-hat/LittleLife.md) mới phân tích **ô 1–7**. Các mốc ô nhịp từ ô 8 trở đi bên dưới là **ước lượng**. Hãy gửi mình các trang còn lại của bản nhạc để mình phân tích và chia lại mốc chính xác.
+> **Cần lưu ý 1:** [LittleLife.md](../../bai-hat/LittleLife/LittleLife.md) đã phân tích **ô 1–42** (trang 1). Các mốc ô nhịp sau ô 42 bên dưới vẫn là **ước lượng**.
 > **Cần lưu ý 2:** Cao độ các nốt trong LittleLife.md là ước đoán từ ảnh độ phân giải thấp. Tuần 1 phải đối chiếu lại với bản nhạc gốc.
 
 ---

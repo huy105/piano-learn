@@ -11,23 +11,23 @@ import java.io.File
 
 class MeasureNavigationTest {
 
-    private val score = TestData.loader().load(File("../../bai-hat/LittleLife.musicxml").readBytes(), "LittleLife.musicxml").score
+    private val score = TestData.loader().load(File("../../bai-hat/LittleLife/LittleLife.musicxml").readBytes(), "LittleLife.musicxml").score
 
     @Test fun `both hands can visit every measure`() {
         val steps = StepBuilder.build(score, HandSelection.BOTH)
         val measures = MeasureNavigation.playableMeasures(steps)
-        assertEquals((0..6).toList(), measures)
+        assertEquals((0..41).toList(), measures)
         assertEquals(3, MeasureNavigation.next(measures, 2))
         assertEquals(1, MeasureNavigation.previous(measures, 2))
         assertNull(MeasureNavigation.previous(measures, 0))
-        assertNull(MeasureNavigation.next(measures, 6))
+        assertNull(MeasureNavigation.next(measures, 41))
     }
 
     @Test fun `right hand skips the rest-only intro`() {
-        // Little Life: tay phải nghỉ ô 1–4, chỉ có nốt ở ô 5–7 (index 4–6)
+        // Little Life: tay phải nghỉ ô 1–4; ô 12 và 36 chỉ giữ nốt nối dây, ô 37 nghỉ cả ô
         val steps = StepBuilder.build(score, HandSelection.RIGHT)
         val measures = MeasureNavigation.playableMeasures(steps)
-        assertEquals(listOf(4, 5, 6), measures)
+        assertEquals((4..41).toList() - listOf(11, 35, 36), measures)
         assertNull(MeasureNavigation.previous(measures, 4)) // ở ô 5 không lùi về ô nghỉ
     }
 
