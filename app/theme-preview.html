@@ -191,6 +191,30 @@
   .hintline .screen-on { margin-left: auto; font-size: 12px; white-space: nowrap; opacity: .8; }
   [data-theme="dark"] .sheet { background: #F3E9E3; }
 
+  /* ---------- Ghi phần đánh ---------- */
+  .btn.rec { background: transparent; border: 1px solid var(--outline); }
+  .btn.rec i { width: 14px; height: 14px; border-radius: 50%; background: var(--note-wrong); }
+  .btn.rec.on { background: var(--note-wrong); border-color: transparent; }
+  .btn.rec.on i { width: 13px; height: 13px; border-radius: 3px; background: #fff; }
+  .recbar { display: flex; align-items: center; gap: 10px; padding: 6px 16px; font-size: 13px; font-weight: 600;
+            background: color-mix(in srgb, var(--note-wrong) 14%, var(--surface)); }
+  .recbar[hidden], .overlay[hidden], .toast[hidden] { display: none; }
+  .recbar .dot { background: var(--note-wrong); animation: pulse 1s infinite; }
+  .recbar small { font-weight: 400; color: var(--on-surface-variant); }
+  .overlay { position: absolute; inset: 0; z-index: 20; display: grid; place-items: center; background: #0007; padding: 16px; }
+  .dialog { width: min(440px, 100%); max-height: 100%; overflow: auto; background: var(--surface-container);
+            border-radius: 24px; padding: 20px 22px; box-shadow: var(--shadow); }
+  .dialog h3 { margin: 0 0 2px; font-size: 20px; }
+  .dialog table { width: 100%; border-collapse: collapse; font-size: 13px; margin: 6px 0; }
+  .dialog th, .dialog td { text-align: right; padding: 4px 0; border-bottom: 1px solid var(--outline-variant); }
+  .dialog th:first-child, .dialog td:first-child { text-align: left; }
+  .dialog .actions { display: flex; justify-content: flex-end; gap: 8px; margin-top: 14px; }
+  .toast { position: absolute; left: 50%; bottom: 14px; transform: translateX(-50%); z-index: 21; white-space: nowrap;
+           background: var(--on-surface); color: var(--surface); padding: 8px 16px; border-radius: 8px; font-size: 13px; }
+  .rec-item { display: flex; align-items: center; gap: 10px; padding: 8px 16px; font-size: 13px; white-space: nowrap; }
+  .rec-item button { border: none; background: transparent; color: var(--primary); cursor: pointer; font: inherit; padding: 0; }
+  .rec-item span { flex: 1; }
+
   /* ---------- Nốt rơi ---------- */
   .fall { position: relative; height: 310px; overflow: hidden; background: #1E1814; }
   .fall[hidden] { display: none; }
@@ -381,8 +405,9 @@
     <p class="sub">Khuông đôi: khoá Sol cho tay phải, khoá Fa cho tay trái. Bấm phím trên bàn phím để thử: đúng là xanh, sai là đỏ. Đổi "Trái / Cả hai / Phải" để luyện từng tay; tay không luyện sẽ bị làm mờ. Với hợp âm, phải bấm đủ các nốt thì mới đi tiếp. Mức kiểm tra đánh cùng lúc nằm trong menu ⋯: thử bấm C3 rồi đợi 1 giây mới bấm G3 để xem báo lỗi; trên máy tính có thể bấm nhiều phím cùng lúc bằng cảm ứng.</p>
     <p class="sub"><b>Thanh điều khiển gọn một dòng:</b> Wait/Play · ◀ Ô x/y ▶ · tempo · 🎼/⬇ (khuông nhạc hoặc nốt rơi) · Trái/2 tay/Phải, bên phải là ⋯ (Loop, mức hợp âm, hiển thị số ô nhịp và số ngón tay; có chấm cam khi đang bật Loop hoặc đổi mức hợp âm), ↻ (về đầu ô hoặc đầu bài) và ⏸. Rê chuột lên nút biểu tượng để xem tên.</p>
     <p class="sub">Nút 🎼/⬇ đổi kiểu hiển thị. Ở chế độ <b>Nốt rơi</b>, mỗi nốt là một thanh rơi từ trên xuống, thẳng hàng với phím cần bấm; thanh càng dài thì nốt ngân càng lâu, trên thanh ghi tên nốt. Tay phải màu cam, tay trái màu xanh dương. Ở Wait mode, thanh dừng lại khi chạm vạch sáng trên bàn phím và chờ bạn bấm đúng mới rơi tiếp. Chấm đúng/sai, chọn tay, hợp âm cùng lúc giữ nguyên như khuông nhạc.</p>
+    <p class="sub"><b>Ghi phần đánh (mới):</b> bấm nút ● để bài quay về đầu ô đang tập và bắt đầu ghi. Bấm ■ hoặc đánh hết bài thì hiện tóm tắt, có nút Chia sẻ và Xoá. Bản ghi cũ nằm trong menu ⋯. Tóm tắt có phần đo nhịp: thử bấm đều tay (mỗi nốt đen một nhịp), rồi cố khựng lại một chỗ. Cần ít nhất 8 khoảng không bấm sai. Đổi tay, chế độ, ô nhịp hoặc mức hợp âm thì bản ghi dừng và được lưu.</p>
     <div class="device">
-      <div class="screen">
+      <div class="screen" style="position:relative">
         <div class="appbar">
           <button class="btn btn-text btn-icon">←</button>
           <div class="title">Ode to Joy – Beethoven</div>
@@ -412,6 +437,9 @@
               <div class="menu-title">Hiển thị trên khuông</div>
               <label><input type="checkbox" checked>Số ô nhịp</label>
               <label><input type="checkbox" checked>Số ngón tay</label>
+              <div class="menu-sep"></div>
+              <div class="menu-title">Bản ghi gần đây</div>
+              <div id="recList"></div>
             </div>
           </div>
           <div class="chip-menu">
@@ -421,14 +449,18 @@
               <div class="menu-item" data-r="song">Về đầu bài</div>
             </div>
           </div>
+          <button class="btn btn-icon rec" id="recBtn" title="Ghi phần đánh"><i></i></button>
           <button class="btn btn-filled btn-icon">⏸</button>
         </div>
+        <div class="recbar" id="recBar" hidden><span class="dot"></span>Đang ghi <span id="recTime">00:00</span><small id="recCount"></small></div>
         <div class="sheet" id="sheetView">
           <svg id="staff" viewBox="0 0 1000 290" width="100%" height="290"></svg>
         </div>
         <div class="fall" id="fallView" hidden></div>
         <div class="keyboard" id="keyboard"></div>
         <div class="hintline" id="hintLine"><span id="hintText"></span><span class="screen-on">☀ Màn hình luôn sáng khi đang tập</span></div>
+        <div class="overlay" id="recDialog" hidden><div class="dialog" id="recBody"></div></div>
+        <div class="toast" id="toast" hidden></div>
       </div>
     </div>
     <div class="legend" style="margin-top:14px">
@@ -764,6 +796,7 @@ function press(m){
       // Hợp âm không cùng lúc: tính sai, xoá các nốt đã xanh, phải đánh lại cả hợp âm
       chordStart = null; chordLate = true; pressed.clear();
       st.notes.forEach(n => noteStates[`${n.h}${n.i}-${n.p}`] = "wrong");
+      recNote(st, false, true);
       flashWrong(m);
       refreshKeys(); drawStaff();
       return;
@@ -771,21 +804,24 @@ function press(m){
     if (chordStart === null) chordStart = now;
     chordLate = false;
     pressed.add(m);
+    recNote(st, true);
     target.forEach(n => noteStates[`${n.h}${n.i}-${n.p}`] = "correct");
     if (st.notes.every(n => pressed.has(n.p))) {
       refreshKeys(); drawStaff();
-      setTimeout(() => { cur++; pressed.clear(); chordStart = null; refreshKeys(); drawStaff(); }, 220);
+      recStepDone(st);
+      setTimeout(() => { cur++; pressed.clear(); chordStart = null; refreshKeys(); drawStaff(); if (!steps[cur]) stopRec(); }, 220);
       return;
     }
   } else {
     st.notes.filter(n => !pressed.has(n.p)).forEach(n => noteStates[`${n.h}${n.i}-${n.p}`] = "wrong");
+    recNote(st, false);
     flashWrong(m);
   }
   refreshKeys(); drawStaff();
 }
 
 document.querySelectorAll("#handSeg button").forEach(b => b.addEventListener("click", () => {
-  hand = b.dataset.h; buildSteps(); scrollBeat = (steps[0]?.i ?? 0) - 3; drawStaff(); refreshKeys();
+  stopRec(); hand = b.dataset.h; buildSteps(); scrollBeat = (steps[0]?.i ?? 0) - 3; drawStaff(); refreshKeys();
 }));
 window.addEventListener("resize", () => { placeBlacks(); drawFall(); });
 
@@ -801,7 +837,7 @@ let loopOn = false;
 function updateBadge(){ document.getElementById("moreBadge").classList.toggle("on", loopOn || chordWin !== 200); }
 document.getElementById("loopSw").onclick = e => { loopOn = !loopOn; e.target.classList.toggle("on", loopOn); updateBadge(); };
 document.querySelectorAll('input[name="chordWin"]').forEach(r => r.onchange = () => {
-  chordWin = +r.value; updateBadge();
+  stopRec(); chordWin = +r.value; updateBadge();
   buildSteps(); drawStaff(); refreshKeys();   // đổi mức thì bài chạy lại từ đầu, như trong app
 });
 
@@ -810,6 +846,7 @@ const measureOf = st => Math.floor(st.i / 4);
 const N_MEASURES = Math.ceil(RH.length / 4);
 let fromMeasure = 0;
 function goMeasure(m){
+  stopRec();
   fromMeasure = m;
   buildSteps();
   cur = Math.max(0, steps.findIndex(st => measureOf(st) >= m));
@@ -831,6 +868,110 @@ restartList.querySelectorAll(".menu-item").forEach(it => it.onclick = () => {
 });
 const _refreshKeys = refreshKeys;
 refreshKeys = function(){ _refreshKeys(); updateNav(); };
+
+/* ---------- Ghi phần đánh ---------- */
+let rec = null, recTimer = null, lastRec = null;
+const recordings = [];
+const $ = id => document.getElementById(id);
+const fmt = sec => String(Math.floor(sec/60)).padStart(2,"0") + ":" + String(sec%60).padStart(2,"0");
+const recSec = () => Math.round((performance.now() - rec.t0) / 1000);
+const recRow = st => rec.measures[measureOf(st)] ||= { ok:0, wrong:0, late:0, wait:0 };
+function recNote(st, ok, late){
+  if (!rec) return;
+  const r = recRow(st);
+  if (ok) r.ok++; else { r.wrong++; rec.dirty = true; if (late) r.late++; }
+  rec.count++; showRecBar();
+}
+function recStepDone(st){
+  if (!rec) return;
+  const now = performance.now(), r = recRow(st);
+  r.wait = Math.max(r.wait, now - rec.stepAt); rec.stepAt = now;
+  // khoảng từ bước trước: ms cho mỗi phách (st.i = vị trí phách)
+  if (rec.prev) rec.gaps.push({ beat: (chordStart - rec.prev.t) / (st.i - rec.prev.i), clean: !rec.dirty, m: measureOf(st) });
+  rec.prev = { t: chordStart, i: st.i }; rec.dirty = false;
+}
+function showRecBar(){ $("recTime").textContent = fmt(recSec()); $("recCount").textContent = `· ${rec.count} nốt đã bấm`; }
+function startRec(){
+  goMeasure(steps[cur] ? measureOf(steps[cur]) : 0);
+  const now = performance.now();
+  rec = { t0: now, stepAt: now, count: 0, measures: {}, hand, gaps: [], prev: null, dirty: false, target: +range.value };
+  $("recBar").hidden = false; $("recBtn").classList.add("on"); $("recBtn").title = "Dừng ghi";
+  showRecBar(); recTimer = setInterval(showRecBar, 500);
+}
+function stopRec(){
+  if (!rec) return;
+  clearInterval(recTimer);
+  const done = rec, sec = recSec(); rec = null;
+  $("recBar").hidden = true; $("recBtn").classList.remove("on"); $("recBtn").title = "Ghi phần đánh";
+  if (!done.count) return toast("Chưa bấm nốt nào nên không lưu");
+  const d = new Date();
+  lastRec = { ...done, sec, name: `Ode to Joy · ${String(d.getHours()).padStart(2,"0")}:${String(d.getMinutes()).padStart(2,"0")}` };
+  recordings.unshift(lastRec);
+  renderRecList(); showRec(lastRec);
+}
+const MIN_GAPS = 8;
+const median = a => { const x = [...a].sort((p,q) => p-q), h = x.length >> 1; return x.length % 2 ? x[h] : (x[h-1] + x[h]) / 2; };
+function tempoStats(gaps){
+  const clean = gaps.filter(g => g.clean).map(g => g.beat);
+  if (clean.length < MIN_GAPS) return null;
+  const med = median(clean), half = clean.length >> 1;
+  const change = Math.round((median(clean.slice(0, half)) / median(clean.slice(-half)) - 1) * 100);
+  return {
+    bpm: Math.round(60000 / med),
+    spread: Math.round(median(clean.map(v => Math.abs(v - med) / med)) * 100),
+    trend: Math.abs(change) < 5 ? "Giữ ổn định" : change > 0 ? `Nhanh dần (+${change}%)` : `Chậm dần (${change}%)`,
+    stalls: [...new Set(gaps.filter(g => g.beat > med * 1.25).map(g => g.m + 1))],
+  };
+}
+function tempoHtml(r){
+  const t = tempoStats(r.gaps);
+  const head = `<p class="sub" style="margin:14px 0 2px"><b>Nhịp</b></p>`;
+  if (!t) return head + `<div class="stat"><span>Chưa đủ dữ liệu</span><b>${r.gaps.filter(g => g.clean).length} / ${MIN_GAPS} khoảng</b></div>`;
+  return head + `<div class="stat"><span>Tempo thực tế (đã chọn ${r.target})</span><b class="o">${t.bpm} BPM</b></div>
+    <div class="stat"><span>Lệch nhịp điển hình</span><b>±${t.spread}%</b></div>
+    <div class="stat"><span>Xu hướng</span><b>${t.trend}</b></div>
+    <div class="stat"><span>Chỗ khựng</span><b class="${t.stalls.length ? "r" : "g"}">${t.stalls.length ? "Ô " + t.stalls.join(", ") : "Không có"}</b></div>`;
+}
+function showRec(r){
+  const rows = Object.entries(r.measures);
+  const sum = k => rows.reduce((a, [, v]) => a + v[k], 0);
+  const label = { both:"2 tay", left:"tay trái", right:"tay phải" }[r.hand];
+  $("recBody").innerHTML = `<h3>Đã lưu bản ghi</h3>
+    <p class="sub" style="margin:0 0 8px">${r.name} · Wait mode · ${label} · dài ${fmt(r.sec)}</p>
+    <div class="stat"><span>Nốt đúng</span><b class="g">${sum("ok")}</b></div>
+    <div class="stat"><span>Bấm sai</span><b class="r">${sum("wrong")}</b></div>
+    <div class="stat"><span style="padding-left:14px">trong đó hợp âm chưa cùng lúc</span><b class="r">${sum("late")}</b></div>
+    ${tempoHtml(r)}
+    <table><tr><th>Ô nhịp</th><th>Đúng</th><th>Sai</th><th>Chờ lâu nhất</th></tr>
+      ${rows.map(([m, v]) => `<tr><td>Ô ${+m+1}</td><td>${v.ok}</td><td>${v.wrong}</td><td>${v.wait ? (v.wait/1000).toFixed(1) + " s" : "–"}</td></tr>`).join("")}</table>
+    <p class="sub" style="margin:8px 0 0">Bàn phím ảo không đo được lực bấm. Độ lệch sớm, muộn chỉ có khi ghi ở Play mode.</p>
+    <div class="actions">
+      <button class="btn btn-text" data-a="del">Xoá</button>
+      <button class="btn btn-text" data-a="close">Đóng</button>
+      <button class="btn btn-filled" data-a="share">⇪ Chia sẻ</button>
+    </div>`;
+  lastRec = r; $("recDialog").hidden = false;
+}
+function renderRecList(){
+  $("recList").innerHTML = recordings.length
+    ? recordings.slice(0, 3).map((r, i) => `<div class="rec-item"><span>${r.name}</span><button data-open="${i}">Xem</button></div>`).join("")
+    : `<div class="rec-item" style="opacity:.6">Chưa có bản ghi</div>`;
+}
+let toastTimer;
+function toast(text){
+  $("toast").textContent = text; $("toast").hidden = false;
+  clearTimeout(toastTimer); toastTimer = setTimeout(() => $("toast").hidden = true, 2600);
+}
+$("recBtn").onclick = () => rec ? stopRec() : startRec();
+$("recList").onclick = e => { const i = e.target.dataset.open; if (i !== undefined) { moreList.classList.remove("open"); showRec(recordings[i]); } };
+$("recBody").onclick = e => {
+  const a = e.target.dataset.a; if (!a) return;
+  if (a === "share") toast("Trong app: mở bảng Chia sẻ của Android (Drive, Claude…) với file .json");
+  if (a === "del") { recordings.splice(recordings.indexOf(lastRec), 1); renderRecList(); }
+  if (a !== "share") $("recDialog").hidden = true;
+};
+document.querySelectorAll(".controls .seg.toggle:first-child button").forEach(b => b.addEventListener("click", stopRec));
+renderRecList();
 
 renderPalette();
 setBpm(90);

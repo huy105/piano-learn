@@ -1,6 +1,6 @@
 # Piano Cam: app học piano kiểu Flowkey
 
-Yêu cầu: [yeu-cau.md](yeu-cau.md) · Plan: [plan.md](plan.md) · Theme mẫu: [theme-preview.html](theme-preview.html)
+Tính năng: [tinh-nang.md](tinh-nang.md) · Yêu cầu: [yeu-cau.md](yeu-cau.md) · Plan: [plan.md](plan.md), [plan-ghi-am.md](plan-ghi-am.md) · Theme mẫu: [theme-preview.html](theme-preview.html)
 
 ## Cấu trúc
 
