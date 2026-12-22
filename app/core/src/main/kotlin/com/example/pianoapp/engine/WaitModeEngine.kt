@@ -20,6 +20,7 @@ import kotlinx.coroutines.flow.StateFlow
  * - Có loop: hết bước cuối thì quay về bước đầu của đoạn loop.
  *
  * Số nốt đúng được cộng khi hoàn thành một bước, nên đánh lại hợp âm không bị đếm trùng.
+ * Nhật ký chấm cũng ghi nốt đúng lúc hoàn thành bước, mỗi nốt kèm thời điểm bấm.
  *
  * @param steps các bước đã lọc theo tay và đoạn loop (xem `StepBuilder`)
  * @param chordWindowMs khoảng thời gian cho phép giữa nốt đầu và nốt cuối của hợp âm; 0 = không kiểm tra
@@ -37,6 +38,13 @@ class WaitModeEngine(
     /** Thời điểm nốt đúng đầu tiên của lần đánh hợp âm hiện tại. */
     private var chordStartMs: Double? = null
 
+    private val log = mutableListOf<Judgement>()
+    private val timings = mutableListOf<StepTiming>()
+    /** Thời điểm bấm của các nốt đúng trong lần đánh hiện tại. */
+    private val pressMs = mutableMapOf<Int, Double>()
+    private var pass = 0
+    private var lastAdvanceMs: Double? = null
+
     private fun initialState() = PracticeState(
         mode = PracticeMode.WAIT,
         stepIndex = 0,
@@ -49,7 +57,17 @@ class WaitModeEngine(
         isRunning = steps.isNotEmpty(),
     )
 
+    override fun judgements(): List<Judgement> = synchronized(this) { log.toList() }
+
+    /** Thời điểm các bước đã hoàn thành, để đo nhịp. */
+    fun stepTimings(): List<StepTiming> = synchronized(this) { timings.toList() }
+
     override fun reset() = synchronized(this) {
+        log.clear()
+        timings.clear()
+        pressMs.clear()
+        pass = 0
+        lastAdvanceMs = null
         chordStartMs = null
         _state.value = initialState()
     }
@@ -72,6 +90,8 @@ class WaitModeEngine(
                 val stillHeld = attempt.any { it != input.pitch && it in s.heldPitches }
                 if (stillHeld) {
                     // Đánh rải (vẫn giữ nốt trước, nốt này đến muộn): tính sai một lần, phải đánh lại cả hợp âm
+                    log += steps[s.stepIndex].judge(pass, input.pitch, JudgementResult.LATE_CHORD, input.timeMs)
+                    pressMs.clear()
                     return s.copy(
                         heldPitches = held,
                         correctPitches = emptySet(),
@@ -81,25 +101,44 @@ class WaitModeEngine(
                 }
                 // Đã nhấc tay: lần đánh trước hết hạn, nốt này bắt đầu lần đánh mới
                 attempt = emptySet()
+                pressMs.clear()
             }
             if (input.pitch in attempt) return s.copy(heldPitches = held)
             if (chordStartMs == null) chordStartMs = input.timeMs
+            pressMs[input.pitch] = input.timeMs
 
             val correct = attempt + input.pitch
             if (correct.containsAll(s.targetPitches)) {
                 val stats = s.stats.copy(correct = s.stats.correct + s.targetPitches.size)
+                complete(steps[s.stepIndex], input.timeMs)
                 advance(s.copy(heldPitches = held, stats = stats, chordLate = false))
             } else {
                 // chordLate giữ nguyên tới khi qua bước, để dòng gợi ý còn nhắc đánh lại cùng lúc
                 s.copy(heldPitches = held, correctPitches = correct)
             }
         } else {
+            val step = steps[s.stepIndex]
+            log += Judgement(pass, step.index, step.measureIndex, null, null, input.pitch, JudgementResult.WRONG, input.timeMs)
             s.copy(
                 heldPitches = held,
                 wrongPitches = s.wrongPitches + input.pitch,
                 stats = s.stats.copy(wrong = s.stats.wrong + 1),
             )
         }
+    }
+
+    private fun complete(step: Step, nowMs: Double) {
+        step.pitches.forEach { log += step.judge(pass, it, JudgementResult.CORRECT, pressMs.getValue(it)) }
+        timings += StepTiming(
+            pass = pass,
+            stepIndex = step.index,
+            measureIndex = step.measureIndex,
+            startBeat = step.startBeat,
+            onsetMs = pressMs.values.min(),
+            waitMs = lastAdvanceMs?.let { nowMs - it },
+        )
+        lastAdvanceMs = nowMs
+        pressMs.clear()
     }
 
     private fun advance(s: PracticeState): PracticeState {
@@ -116,6 +155,7 @@ class WaitModeEngine(
                 )
             }
             next = 0
+            pass++
             stats = stats.copy(totalNotes = stats.totalNotes + totalNotesPerPass)
             marks = emptyMap() // lượt loop mới: sheet sạch lại
         }

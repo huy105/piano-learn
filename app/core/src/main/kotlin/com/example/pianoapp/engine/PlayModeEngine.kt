@@ -51,6 +51,11 @@ class PlayModeEngine(
     /** Nốt của hợp âm đến muộn: đã khớp (không tính trượt) nhưng không tô xanh. */
     private val late = Array(steps.size) { mutableSetOf<Int>() }
 
+    private val log = mutableListOf<Judgement>()
+    private var pass = 0
+
+    override fun judgements(): List<Judgement> = log.toList()
+
     private fun greenOf(i: Int): Set<Int> = matched[i] - late[i]
 
     private fun clearPass() {
@@ -80,6 +85,8 @@ class PlayModeEngine(
         keepLastPassMarks = false
         pausedAtMs = null
         clearPass()
+        log.clear()
+        pass = 0
         _state.value = initialState()
     }
 
@@ -136,6 +143,12 @@ class PlayModeEngine(
 
     private fun expectedMs(i: Int) = songMs(steps[i].startBeat)
 
+    /** Thời gian giữ nốt theo bản nhạc ở tempo hiện tại. */
+    private fun durationMs(step: Step, pitch: Int): Double {
+        val beats = step.notes.first { it.pitch == pitch }.durationBeats
+        return tempo.beatToMs(step.startBeat + beats) - tempo.beatToMs(step.startBeat)
+    }
+
     fun tick(nowMs: Double) {
         if (!started || pausedAtMs != null || _state.value.finished) return
         val elapsed = nowMs - startMs
@@ -148,7 +161,9 @@ class PlayModeEngine(
             if (missChecked[i]) continue
             if (expectedMs(i) + GOOD_MS < elapsed) {
                 missChecked[i] = true
-                stats = stats.copy(missed = stats.missed + (steps[i].pitches - matched[i]).size)
+                val missed = steps[i].pitches - matched[i]
+                stats = stats.copy(missed = stats.missed + missed.size)
+                missed.forEach { log += steps[i].judge(pass, it, JudgementResult.MISSED, nowMs) }
                 // Bước đã hết cửa sổ chấm: cố định màu (đúng = xanh; muộn hợp âm hoặc trượt = đỏ)
                 val green = greenOf(i)
                 marks = marks + (steps[i].cursorIndex to steps[i].pitches.associateWith {
@@ -163,6 +178,7 @@ class PlayModeEngine(
                 // Nghỉ [loopGapMs] rồi nốt đầu của lượt mới mới tới vạch
                 startMs = nowMs - songMs(originBeat) + loopGapMs
                 clearPass()
+                pass++
                 keepLastPassMarks = true // giữ màu lượt vừa xong trong lúc nghỉ
                 stats = stats.copy(totalNotes = stats.totalNotes + totalNotesPerPass)
             } else {
@@ -221,6 +237,7 @@ class PlayModeEngine(
             // Nốt của hợp âm đến muộn: tính sai; ghi là đã khớp để không bị tính thêm "trượt"
             matched[best] += input.pitch
             late[best] += input.pitch
+            log += steps[best].judge(pass, input.pitch, JudgementResult.LATE_CHORD, input.timeMs, elapsed - expectedMs(best))
             val newChord = !chordLateCounted[best]
             chordLateCounted[best] = true
             _state.value = s.copy(
@@ -233,6 +250,7 @@ class PlayModeEngine(
         } else if (best >= 0) {
             if (first == null) firstMatchMs[best] = input.timeMs
             matched[best] += input.pitch
+            log += steps[best].judge(pass, input.pitch, JudgementResult.CORRECT, input.timeMs, elapsed - expectedMs(best), durationMs(steps[best], input.pitch))
             val grade = if (bestDiff <= PERFECT_MS) Grade.PERFECT else Grade.GOOD
             val st = s.stats
             _state.value = s.copy(
@@ -247,6 +265,14 @@ class PlayModeEngine(
                 ),
             )
         } else {
+            val step = steps[s.stepIndex]
+            val nearest = steps.indices.filter { input.pitch in steps[it].pitches }
+                .minByOrNull { abs(expectedMs(it) - elapsed) }
+            log += Judgement(
+                pass, step.index, step.measureIndex, null, null, input.pitch, JudgementResult.WRONG, input.timeMs,
+                nearestStepIndex = nearest?.let { steps[it].index },
+                nearestOffsetMs = nearest?.let { elapsed - expectedMs(it) },
+            )
             _state.value = s.copy(
                 heldPitches = held,
                 wrongPitches = s.wrongPitches + input.pitch,

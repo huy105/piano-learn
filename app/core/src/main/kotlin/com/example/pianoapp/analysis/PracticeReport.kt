@@ -1,0 +1,53 @@
+package com.example.pianoapp.analysis
+
+import com.example.pianoapp.score.model.Hand
+
+/** Kết quả đếm theo một ô nhịp (index từ 0). */
+data class MeasureCounts(val measureIndex: Int, val correct: Int, val wrong: Int, val missed: Int, val lateChord: Int)
+
+/** Đếm theo tay. Không có `wrong` vì không biết phím sai do tay nào bấm. */
+data class HandCounts(val correct: Int, val missed: Int, val lateChord: Int)
+
+/** Play mode: [medianMs] âm là hay bấm sớm, dương là muộn; [stdDevMs] càng nhỏ càng đều. */
+data class OffsetStats(val medianMs: Double, val stdDevMs: Double, val count: Int)
+
+/** Một chỗ khựng ở Wait mode: chậm hơn tempo thực tế [slowerPercent] %. */
+data class Stall(val pass: Int, val measureIndex: Int, val slowerPercent: Double)
+
+/**
+ * Nhịp ở Wait mode.
+ *
+ * @param bpm tempo thực tế người chơi đánh, quy về BPM đầu bài
+ * @param spreadPercent độ lệch điển hình so với tempo đó
+ * @param changePercent nửa sau so với nửa đầu: dương là nhanh dần, âm là chậm dần
+ */
+data class WaitTempo(
+    val bpm: Double,
+    val spreadPercent: Double,
+    val changePercent: Double,
+    val cleanIntervals: Int,
+    val stalls: List<Stall>,
+)
+
+/** Thời gian giữ thật chia cho thời gian theo bản nhạc: 1.0 là đủ, nhỏ hơn là ngắt sớm. */
+data class HoldStats(val medianRatio: Double, val count: Int)
+
+data class VelocityStats(val mean: Double, val stdDev: Double, val count: Int)
+
+/** Khoảng cách giữa nốt đầu và nốt cuối của các hợp âm đã đánh đúng. */
+data class ChordStats(val medianSpreadMs: Double, val maxSpreadMs: Double, val count: Int)
+
+/** @param measureIndexes ô nhịp đang đánh ở mỗi lần đạp */
+data class PedalStats(val presses: Int, val measureIndexes: List<Int>)
+
+/** Số liệu của một bản ghi. `null` nghĩa là không tính được (sai chế độ, thiếu dữ liệu, bàn phím ảo). */
+data class PracticeReport(
+    val byMeasure: List<MeasureCounts>,
+    val byHand: Map<Hand, HandCounts>,
+    val offsets: OffsetStats?,
+    val waitTempo: WaitTempo?,
+    val hold: Map<Hand, HoldStats>?,
+    val velocity: Map<Hand, VelocityStats>?,
+    val chords: ChordStats?,
+    val pedal: PedalStats?,
+)

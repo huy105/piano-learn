@@ -76,4 +76,7 @@ interface PracticeEngine {
     val state: kotlinx.coroutines.flow.StateFlow<PracticeState>
     fun onInput(input: NoteInput)
     fun reset()
+
+    /** Bản sao nhật ký chấm của lượt chơi này, theo thứ tự chấm. [reset] thì xoá. */
+    fun judgements(): List<Judgement>
 }
