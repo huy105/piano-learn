@@ -1,6 +1,7 @@
 package com.example.pianoapp
 
 import android.app.Application
+import com.example.pianoapp.data.RecordingStore
 import com.example.pianoapp.data.SettingsStore
 import com.example.pianoapp.data.SongDatabase
 import com.example.pianoapp.data.SongRepository
@@ -15,6 +16,7 @@ class AppContainer(app: Application) {
     val appScope = CoroutineScope(SupervisorJob() + Dispatchers.Main)
     private val db = SongDatabase.create(app)
     val settings = SettingsStore(app)
+    val recordings = RecordingStore(app)
     val repository = SongRepository(app, db.songDao())
     val bleScanner = BleMidiScanner(app)
     val midi = MidiConnectionManager(app, settings, bleScanner, appScope)

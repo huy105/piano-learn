@@ -26,6 +26,8 @@ import androidx.compose.material.icons.filled.Repeat
 import androidx.compose.material.icons.filled.Replay
 import androidx.compose.material.icons.filled.SkipPrevious
 import androidx.compose.material.icons.filled.Speed
+import androidx.compose.material.icons.filled.Stop
+import androidx.compose.material.icons.filled.FiberManualRecord
 import androidx.compose.material.icons.filled.LibraryMusic
 import androidx.compose.material.icons.filled.MoreHoriz
 import androidx.compose.material.icons.filled.VerticalAlignBottom
@@ -54,6 +56,8 @@ import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
+import android.widget.Toast
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -61,6 +65,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
@@ -68,6 +73,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.example.pianoapp.AppContainer
+import com.example.pianoapp.data.SavedRecording
 import com.example.pianoapp.engine.ChordTiming
 import com.example.pianoapp.engine.Grade
 import com.example.pianoapp.engine.NoteMark
@@ -86,7 +92,9 @@ import com.example.pianoapp.ui.theme.LocalNoteColors
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun PlayerScreen(container: AppContainer, songId: Long, onBack: () -> Unit, onOpenMidi: () -> Unit) {
-    val vm = rememberViewModel(key = "player-$songId") { PlayerViewModel(songId, container.repository, container.midi, container.settings) }
+    val vm = rememberViewModel(key = "player-$songId") {
+        PlayerViewModel(songId, container.repository, container.midi, container.settings, container.recordings, container.appScope)
+    }
     val ui by vm.ui.collectAsStateWithLifecycle()
     val midiState by container.midi.state.collectAsStateWithLifecycle()
     val noteColors = LocalNoteColors.current
@@ -129,8 +137,11 @@ fun PlayerScreen(container: AppContainer, songId: Long, onBack: () -> Unit, onOp
                     onChordWindow = vm::setChordWindowMs,
                     onPrevMeasure = vm::previousMeasure,
                     onNextMeasure = vm::nextMeasure,
+                    onToggleRecording = vm::toggleRecording,
+                    onOpenRecording = vm::openRecording,
                 )
                 HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+                ui.recordingSeconds?.let { RecordingBar(it, ui.recordedNotes) }
 
                 val p = ui.practice
                 // Màu nốt trên sheet: đúng = xanh; khi đang bấm sai thì các nốt còn thiếu tô đỏ
@@ -227,6 +238,22 @@ fun PlayerScreen(container: AppContainer, songId: Long, onBack: () -> Unit, onOp
     ui.result?.let { stats ->
         ResultDialog(stats, ui.mode, onReplay = { vm.dismissResult(); vm.restart() }, onDismiss = vm::dismissResult)
     }
+    // Hết bài khi đang ghi: xem tổng kết trước, đóng lại thì tới bản ghi
+    val activityContext = LocalContext.current
+    ui.openRecording?.takeIf { ui.result == null }?.let { recording ->
+        RecordingDialog(
+            recording,
+            onShare = { container.recordings.share(activityContext, recording) },
+            onDelete = { vm.deleteRecording(recording) },
+            onDismiss = { vm.openRecording(null) },
+        )
+    }
+    ui.recordingMessage?.let { message ->
+        LaunchedEffect(message) {
+            Toast.makeText(activityContext, message, Toast.LENGTH_LONG).show()
+            vm.dismissRecordingMessage()
+        }
+    }
 }
 
 /**
@@ -251,6 +278,8 @@ private fun Controls(
     onChordWindow: (Int) -> Unit,
     onPrevMeasure: () -> Unit,
     onNextMeasure: () -> Unit,
+    onToggleRecording: () -> Unit,
+    onOpenRecording: (SavedRecording) -> Unit,
 ) {
     Row(
         Modifier.fillMaxWidth().padding(start = 12.dp, end = 8.dp, top = 6.dp, bottom = 6.dp),
@@ -306,9 +335,10 @@ private fun Controls(
             }
         }
         Spacer(Modifier.width(4.dp))
-        MoreMenu(ui, onLoop, onChordWindow, onShowMeasureNumbers, onShowFingerings)
+        MoreMenu(ui, onLoop, onChordWindow, onShowMeasureNumbers, onShowFingerings, onOpenRecording)
         Spacer(Modifier.width(4.dp))
         RestartMenu(ui, onRestartBeginning, onRestartMeasure)
+        RecordButton(recording = ui.recordingSeconds != null, onClick = onToggleRecording)
         if (ui.mode == PracticeMode.PLAY) {
             FilledIconButton(onClick = onTogglePlay) {
                 Icon(if (ui.playing) Icons.Default.Pause else Icons.Default.PlayArrow, if (ui.playing) "Tạm dừng" else "Bắt đầu")
@@ -329,6 +359,7 @@ private fun MoreMenu(
     onChordWindow: (Int) -> Unit,
     onShowMeasureNumbers: (Boolean) -> Unit,
     onShowFingerings: (Boolean) -> Unit,
+    onOpenRecording: (SavedRecording) -> Unit,
 ) {
     var open by remember { mutableStateOf(false) }
     val flagged = ui.loop != null || ui.chordWindowMs != ChordTiming.DEFAULT_MS
@@ -372,6 +403,17 @@ private fun MoreMenu(
                 leadingIcon = { Checkbox(checked = ui.showFingerings, onCheckedChange = null) },
                 onClick = { onShowFingerings(!ui.showFingerings) },
             )
+            HorizontalDivider()
+            MenuHeader("Bản ghi gần đây")
+            if (ui.recordings.isEmpty()) {
+                DropdownMenuItem(text = { Text("Chưa có bản ghi") }, enabled = false, onClick = {})
+            }
+            ui.recordings.take(5).forEach { recording ->
+                DropdownMenuItem(
+                    text = { Text(recordingLabel(recording)) },
+                    onClick = { open = false; onOpenRecording(recording) },
+                )
+            }
         }
     }
 }
@@ -384,6 +426,25 @@ private fun MenuHeader(text: String) {
         style = MaterialTheme.typography.labelMedium,
         color = MaterialTheme.colorScheme.onSurfaceVariant,
     )
+}
+
+/** ● bắt đầu ghi phần đánh, ■ dừng. */
+@Composable
+private fun RecordButton(recording: Boolean, onClick: () -> Unit) {
+    val red = LocalNoteColors.current.wrong
+    OutlinedIconButton(
+        onClick = onClick,
+        border = BorderStroke(1.dp, if (recording) red else MaterialTheme.colorScheme.outline),
+        colors = IconButtonDefaults.outlinedIconButtonColors(
+            containerColor = if (recording) red else Color.Transparent,
+            contentColor = if (recording) Color.White else red,
+        ),
+    ) {
+        Icon(
+            if (recording) Icons.Default.Stop else Icons.Default.FiberManualRecord,
+            if (recording) "Dừng ghi" else "Ghi phần đánh",
+        )
+    }
 }
 
 /** ↻ Chơi lại: mở menu chọn về đầu ô đang tập hoặc về đầu bài (khi Loop: về đầu đoạn Loop). */

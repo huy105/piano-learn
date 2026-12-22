@@ -3,6 +3,10 @@ package com.example.pianoapp.ui.player
 import android.util.Log
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.example.pianoapp.analysis.ReportJson
+import com.example.pianoapp.analysis.SessionInfo
+import com.example.pianoapp.data.RecordingStore
+import com.example.pianoapp.data.SavedRecording
 import com.example.pianoapp.data.SettingsStore
 import com.example.pianoapp.data.SongEntity
 import com.example.pianoapp.data.SongRepository
@@ -15,7 +19,9 @@ import com.example.pianoapp.engine.PracticeStats
 import com.example.pianoapp.engine.TempoController
 import com.example.pianoapp.engine.WaitModeEngine
 import com.example.pianoapp.midi.MidiConnectionManager
+import com.example.pianoapp.midi.InputSource
 import com.example.pianoapp.midi.NoteInput
+import com.example.pianoapp.midi.Recorder
 import com.example.pianoapp.midi.nowMs
 import com.example.pianoapp.score.model.HandSelection
 import com.example.pianoapp.score.model.LoopRange
@@ -23,6 +29,8 @@ import com.example.pianoapp.score.model.MeasureNavigation
 import com.example.pianoapp.score.model.Score
 import com.example.pianoapp.score.model.StepBuilder
 import com.example.pianoapp.score.parser.LoadedScore
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -30,6 +38,10 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+import java.text.SimpleDateFormat
+import java.util.Date
+import java.util.Locale
 
 data class TempoUi(
     val displayBpm: Int = 120,
@@ -85,6 +97,15 @@ data class PlayerUiState(
     val fallNotes: List<FallNote> = emptyList(),
     /** Phách bắt đầu của từng ô nhịp (vạch ô trong chế độ nốt rơi) */
     val measureStarts: List<Double> = emptyList(),
+    /** Số giây đã ghi; `null` là không ghi */
+    val recordingSeconds: Long? = null,
+    val recordedNotes: Int = 0,
+    /** Bản ghi của bài này, mới nhất trước */
+    val recordings: List<SavedRecording> = emptyList(),
+    /** Bản ghi đang xem trong hộp thoại */
+    val openRecording: SavedRecording? = null,
+    /** Thông báo ngắn về việc ghi */
+    val recordingMessage: String? = null,
 )
 
 class PlayerViewModel(
@@ -92,6 +113,9 @@ class PlayerViewModel(
     private val repository: SongRepository,
     private val midi: MidiConnectionManager,
     private val settings: SettingsStore,
+    private val recordingStore: RecordingStore,
+    /** Sống lâu hơn màn chơi, để rời màn khi đang ghi vẫn lưu xong file */
+    private val appScope: CoroutineScope,
 ) : ViewModel() {
 
     private val _ui = MutableStateFlow(PlayerUiState())
@@ -104,10 +128,21 @@ class PlayerViewModel(
     private var engineJob: Job? = null
     private var tickJob: Job? = null
 
+    private var recorder: Recorder? = null
+    private var recordingSession: SessionInfo? = null
+    private var recordingClock: Job? = null
+
     init {
         viewModelScope.launch { load() }
         viewModelScope.launch {
-            midi.noteInputs.collect { engine?.onInput(it) }
+            midi.noteInputs.collect { onNote(it, InputSource.MIDI) }
+        }
+        viewModelScope.launch {
+            midi.pedalInputs.collect { recorder?.addPedal(it) }
+        }
+        viewModelScope.launch {
+            val saved = withContext(Dispatchers.IO) { recordingStore.list(songId) }
+            _ui.update { it.copy(recordings = saved) }
         }
         viewModelScope.launch {
             settings.showMeasureNumbers.collect { show -> _ui.update { it.copy(showMeasureNumbers = show) } }
@@ -270,8 +305,94 @@ class PlayerViewModel(
     }
 
     fun onVirtualNote(pitch: Int, on: Boolean) {
-        engine?.onInput(NoteInput(pitch, if (on) 100 else 0, on, nowMs()))
+        onNote(NoteInput(pitch, if (on) 100 else 0, on, nowMs()), InputSource.VIRTUAL)
     }
+
+    /** Ghi trước rồi mới chấm: nốt cuối làm xong bài (dừng ghi) vẫn phải nằm trong bản ghi. */
+    private fun onNote(input: NoteInput, source: InputSource) {
+        recorder?.let {
+            it.add(input, source)
+            if (input.isOn) _ui.update { ui -> ui.copy(recordedNotes = ui.recordedNotes + 1) }
+        }
+        engine?.onInput(input)
+    }
+
+    // ------------------------------------------------------------------ Ghi phần đánh
+
+    /** ● / ■. Bắt đầu ghi thì bài quay về đầu ô đang tập (đang Loop là đầu đoạn). */
+    fun toggleRecording() {
+        if (recorder != null) return finishRecording()
+        val sc = score ?: return
+        val t = tempo ?: return
+        // Đã đánh hết bài thì ghi lại từ chỗ bắt đầu cũ, không phải từ ô cuối
+        _ui.update { if (it.practice.finished) it else it.copy(fromMeasure = it.currentMeasure) }
+        rebuildEngine()
+        val state = _ui.value
+        recordingSession = SessionInfo(
+            songId = songId,
+            song = state.title,
+            composer = sc.composer,
+            mode = state.mode,
+            hands = state.hands,
+            bpm = t.displayBpm,
+            tempoPercent = t.percent,
+            loop = state.loop,
+            fromMeasure = if (state.loop == null) state.fromMeasure else 0,
+            chordWindowMs = state.chordWindowMs,
+            startedAt = SimpleDateFormat("yyyy-MM-dd'T'HH:mm:ss", Locale.US).format(Date()),
+        )
+        val started = nowMs()
+        recorder = Recorder(started)
+        _ui.update { it.copy(recordingSeconds = 0, recordedNotes = 0, recordingMessage = null) }
+        recordingClock = viewModelScope.launch {
+            while (isActive) {
+                delay(500)
+                _ui.update { it.copy(recordingSeconds = ((nowMs() - started) / 1000).toLong()) }
+            }
+        }
+    }
+
+    /** Dừng và lưu. Phải gọi trước khi thay engine, vì nhật ký chấm nằm trong engine. */
+    private fun finishRecording() {
+        val active = recorder ?: return
+        recorder = null
+        recordingClock?.cancel()
+        _ui.update { it.copy(recordingSeconds = null) }
+
+        val recording = active.stop(nowMs())
+        val session = recordingSession ?: return
+        val currentEngine = engine ?: return
+        val sc = score ?: return
+        if (recording.notes.isEmpty()) {
+            _ui.update { it.copy(recordingMessage = "Chưa bấm nốt nào nên không lưu bản ghi") }
+            return
+        }
+        val json = ReportJson.build(
+            session,
+            currentEngine.judgements(),
+            (currentEngine as? WaitModeEngine)?.stepTimings().orEmpty(),
+            recording,
+            sc.tempoMap,
+        )
+        appScope.launch {
+            try {
+                val saved = withContext(Dispatchers.IO) { recordingStore.save(session.song, json) }
+                _ui.update { it.copy(recordings = listOf(saved) + it.recordings, openRecording = saved) }
+            } catch (e: Exception) {
+                Log.e(TAG, "Không lưu được bản ghi", e)
+                _ui.update { it.copy(recordingMessage = "Không lưu được bản ghi: ${e.message}") }
+            }
+        }
+    }
+
+    fun openRecording(recording: SavedRecording?) = _ui.update { it.copy(openRecording = recording) }
+
+    fun deleteRecording(recording: SavedRecording) {
+        recordingStore.delete(recording)
+        _ui.update { it.copy(recordings = it.recordings - recording, openRecording = null) }
+    }
+
+    fun dismissRecordingMessage() = _ui.update { it.copy(recordingMessage = null) }
 
     fun dismissResult() = _ui.update { it.copy(result = null) }
 
@@ -309,6 +430,7 @@ class PlayerViewModel(
     fun onSheetError(message: String) = _ui.update { it.copy(error = "Không vẽ được sheet: $message") }
 
     override fun onCleared() {
+        finishRecording()
         tickJob?.cancel()
         engineJob?.cancel()
     }
@@ -318,6 +440,7 @@ class PlayerViewModel(
     private fun rebuildEngine() {
         val sc = score ?: return
         val t = tempo ?: return
+        finishRecording() // đổi cấu hình hay chơi lại thì bản ghi dừng tại đây
         val state = _ui.value
         tickJob?.cancel()
         engineJob?.cancel()
@@ -355,7 +478,10 @@ class PlayerViewModel(
                         result = if (justFinished) ps.stats else it.result,
                     )
                 }
-                if (justFinished) tickJob?.cancel()
+                if (justFinished) {
+                    tickJob?.cancel()
+                    finishRecording()
+                }
             }
         }
     }

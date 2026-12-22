@@ -59,6 +59,10 @@ class MidiConnectionManager(
     /** Sự kiện phím từ đàn thật. */
     val noteInputs: SharedFlow<NoteInput> = _noteInputs
 
+    private val _pedalInputs = MutableSharedFlow<PedalInput>(extraBufferCapacity = 256, onBufferOverflow = BufferOverflow.DROP_OLDEST)
+    /** Pedal giữ tiếng từ đàn thật. */
+    val pedalInputs: SharedFlow<PedalInput> = _pedalInputs
+
     val isMidiSupported: Boolean get() = midiManager != null
 
     private var device: MidiDevice? = null
@@ -71,7 +75,8 @@ class MidiConnectionManager(
         override fun onSend(msg: ByteArray, offset: Int, count: Int, timestamp: Long) {
             // timestamp của MidiReceiver cùng gốc System.nanoTime(); 0 nghĩa là "ngay bây giờ"
             val t = if (timestamp > 0) timestamp / 1_000_000.0 else nowMs()
-            synchronized(parser) { parser.parse(msg, offset, count, t) }.forEach { _noteInputs.tryEmit(it) }
+            synchronized(parser) { parser.parse(msg, offset, count, t) { _pedalInputs.tryEmit(it) } }
+                .forEach { _noteInputs.tryEmit(it) }
         }
     }
 
