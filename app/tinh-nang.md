@@ -1,6 +1,6 @@
 # Tính năng của Piano Cam
 
-App Android học piano (bản 0.2.10, Android 8.0 trở lên). Tài liệu này ghi theo mã nguồn hiện tại. Phần xử lý trong `core` có unit test; giao diện **chưa được chạy thử trên máy thật hay emulator**.
+App Android học piano (bản 0.2.11, Android 8.0 trở lên). Tài liệu này ghi theo mã nguồn hiện tại. Phần xử lý trong `core` có unit test; giao diện **chưa được chạy thử trên máy thật hay emulator**.
 
 ## 1. Thư viện bài
 
