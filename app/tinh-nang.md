@@ -1,6 +1,6 @@
 # Tính năng của Piano Cam
 
-App Android học piano (bản 0.2.11, Android 8.0 trở lên). Tài liệu này ghi theo mã nguồn hiện tại. Phần xử lý trong `core` có unit test; giao diện **chưa được chạy thử trên máy thật hay emulator**.
+App Android học piano (bản 0.2.12, Android 8.0 trở lên). Tài liệu này ghi theo mã nguồn hiện tại. Phần xử lý trong `core` có unit test; giao diện **chưa được chạy thử trên máy thật hay emulator**.
 
 ## 1. Thư viện bài
 
@@ -84,7 +84,9 @@ App Android học piano (bản 0.2.11, Android 8.0 trở lên). Tài liệu này
 | Lực bấm, pedal | Đàn thật |
 
 - Hộp tóm tắt chỉ hiện phần chính (đúng, sai, nhịp, bảng theo ô). Giữ nốt, lực bấm, pedal và số liệu theo tay nằm trong file.
-- Đo nhịp ở Wait mode cần ít nhất 8 khoảng không bấm sai. Chậm hơn tempo đang đánh trên 25% tính là khựng.
+- Đo nhịp ở Wait mode cần ít nhất 8 khoảng không bấm sai. Mất gấp đôi thời gian so với tempo đang đánh mới tính là khựng.
+- Tempo được tách theo ô một tay và ô ghép hai tay. Một ô lẻ nằm giữa hai ô hai tay (tay kia đang giữ nốt) tính là hai tay.
+- Nhanh hay chậm dần chỉ so trong cùng một nhóm, cần ít nhất 8 khoảng.
 - Phím bấm sai không gán được cho tay nào.
 
 ### 4.3 File báo cáo

@@ -30,14 +30,14 @@ data class SessionInfo(
 /** File báo cáo của một bản ghi, tự giải thích để dán vào AI nào cũng nhận xét được. */
 object ReportJson {
 
-    const val VERSION = 1
+    const val VERSION = 2
 
     private val GUIDE = """
         Đây là bản ghi một lần luyện piano. Hãy nhận xét bằng tiếng Việt: điểm làm được, lỗi có quy luật (theo ô nhịp, theo tay), nhịp, và đề xuất đoạn nên tập lại, tempo nên tập.
         Ô nhịp (measure) tính từ 1. Thời gian tính bằng ms, tMs tính từ lúc bắt đầu ghi. Trường là null hoặc vắng mặt nghĩa là không đo được.
         result: CORRECT đúng, WRONG bấm sai phím, MISSED trượt (không bấm), LATE_CHORD nốt hợp âm đến muộn.
         offsetMs (Play mode): âm là sớm, dương là muộn. Play mode chỉ chấm đúng trong ±200 ms; nốt WRONG có nearestOffsetMs là bấm lệch nhịp nếu số này nhỏ (dưới khoảng 500 ms), ngược lại là bấm nhầm phím.
-        waitTempo (Wait mode, app chờ người chơi nên không có đồng hồ): bpm là tempo thực tế, spreadPercent là độ lệch điển hình giữa các phách, changePercent dương là nhanh dần, stalls là chỗ khựng. Đánh chậm mà đều không phải lỗi.
+        waitTempo (Wait mode, app chờ người chơi nên không có đồng hồ): bpm là tempo thực tế, spreadPercent là độ lệch điển hình giữa các phách, changePercent dương là nhanh dần (null là chưa đủ dữ liệu), stalls là chỗ mất gấp đôi thời gian trở lên. sections tách tempo theo ô một tay (ONE) và ô ghép hai tay (BOTH): hãy so tempo trong từng nhóm, đừng coi việc chậm hơn ở ô hai tay là đuối dần. Đánh chậm mà đều không phải lỗi.
         holdRatio: thời gian giữ nốt chia cho thời gian theo bản nhạc. velocity: lực bấm 1-127.
         Kết nối Bluetooth có độ trễ, nên đừng kết luận là bấm muộn chỉ từ một độ lệch nhỏ và đều ở mọi nốt.
     """.trimIndent()
@@ -105,6 +105,16 @@ object ReportJson {
                 "spreadPercent" to t.spreadPercent,
                 "changePercent" to t.changePercent,
                 "cleanIntervals" to t.cleanIntervals,
+                "sections" to t.sections.map {
+                    linkedMapOf(
+                        "hands" to if (it.bothHands) "BOTH" else "ONE",
+                        "measures" to it.measureIndexes.map { m -> m + 1 },
+                        "bpm" to it.bpm,
+                        "spreadPercent" to it.spreadPercent,
+                        "changePercent" to it.changePercent,
+                        "cleanIntervals" to it.cleanIntervals,
+                    )
+                },
                 "stalls" to t.stalls.map {
                     linkedMapOf("pass" to it.pass, "measure" to it.measureIndex + 1, "slowerPercent" to it.slowerPercent)
                 },

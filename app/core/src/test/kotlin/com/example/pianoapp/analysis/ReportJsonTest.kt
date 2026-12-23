@@ -48,7 +48,7 @@ class ReportJsonTest {
 
     @Test fun `report is valid json with the planned sections`() {
         val json = JSONObject(playThrough(score, InputSource.MIDI))
-        assertEquals(1, json.getInt("version"))
+        assertEquals(2, json.getInt("version"))
         assertTrue(json.getString("guide").contains("WRONG"))
         val session = json.getJSONObject("session")
         assertEquals("Bài \"thử\"\n\\", session.getString("song"))

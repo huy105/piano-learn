@@ -16,8 +16,10 @@ object PracticeAnalyzer {
 
     /** Cần ít nhất chừng này khoảng không có bấm sai thì mới đo nhịp ở Wait mode. */
     const val MIN_CLEAN_INTERVALS = 8
-    /** Khoảng chậm hơn tempo thực tế quá tỉ lệ này là chỗ khựng. */
-    const val STALL_RATIO = 1.25
+    /** Khoảng chậm hơn tempo thực tế quá tỉ lệ này (mất gấp đôi thời gian) là chỗ khựng. */
+    const val STALL_RATIO = 2.0
+    /** Số khoảng sạch tối thiểu để báo tempo của một nhóm ô. */
+    const val MIN_SECTION_INTERVALS = 6
 
     private const val BEAT_EPSILON = 1e-6
 
@@ -72,22 +74,69 @@ object PracticeAnalyzer {
     // ---------------------------------------------------------------- Nhịp ở Wait mode
 
     /** @param slowness thời gian thật chia cho thời gian theo bản nhạc ở tempo gốc: lớn hơn là chậm hơn */
-    private class Interval(val pass: Int, val measureIndex: Int, val slowness: Double, val clean: Boolean)
+    private class Interval(
+        val pass: Int,
+        /** Ô của nốt đầu khoảng: khoảng thời gian này là lúc đang đánh ô đó */
+        val fromMeasure: Int,
+        /** Ô của nốt cuối khoảng: chỗ người chơi phải chờ để vào được */
+        val measureIndex: Int,
+        val slowness: Double,
+        val clean: Boolean,
+    )
 
     private fun waitTempo(log: List<Judgement>, timings: List<StepTiming>, tempoMap: TempoMap): WaitTempo? {
         val intervals = intervals(log, timings, tempoMap)
         val clean = intervals.filter { it.clean }.map { it.slowness }
         if (clean.size < MIN_CLEAN_INTERVALS) return null
         val typical = median(clean)
-        val half = clean.size / 2
+
+        val twoHanded = twoHandedMeasures(log)
+        val groups = intervals.filter { it.clean }.groupBy { it.fromMeasure in twoHanded }
+        val deviations = groups.values.flatMap { group ->
+            val middle = median(group.map { it.slowness })
+            group.map { abs(it.slowness - middle) / middle }
+        }
+        val sections = groups.entries.sortedBy { it.key }
+            .filter { it.value.size >= MIN_SECTION_INTERVALS }
+            .map { (bothHands, group) ->
+                val values = group.map { it.slowness }
+                val middle = median(values)
+                TempoSection(
+                    bothHands = bothHands,
+                    measureIndexes = group.map { it.fromMeasure }.distinct().sorted(),
+                    bpm = tempoMap.initialBpm / middle,
+                    spreadPercent = median(values.map { abs(it - middle) / middle }) * 100,
+                    changePercent = change(values),
+                    cleanIntervals = values.size,
+                )
+            }
         return WaitTempo(
             bpm = tempoMap.initialBpm / typical,
-            spreadPercent = median(clean.map { abs(it - typical) / typical }) * 100,
-            changePercent = (median(clean.take(half)) / median(clean.takeLast(half)) - 1) * 100,
+            spreadPercent = median(deviations) * 100,
+            changePercent = sections.maxByOrNull { it.cleanIntervals }?.changePercent,
+            sections = sections,
             cleanIntervals = clean.size,
             stalls = intervals.filter { it.slowness > typical * STALL_RATIO }
                 .map { Stall(it.pass, it.measureIndex, (it.slowness / typical - 1) * 100) },
         )
+    }
+
+    /**
+     * Ô có nốt cần bấm của cả hai tay. Một ô lẻ kẹp giữa hai ô như vậy cũng tính là hai tay:
+     * thường là tay kia đang giữ nốt nối dây nên không có nốt mới.
+     */
+    private fun twoHandedMeasures(log: List<Judgement>): Set<Int> {
+        val both = log.filter { it.hand != null }
+            .groupBy({ it.measureIndex }, { it.hand })
+            .filterValues { it.distinct().size > 1 }.keys
+        return both + both.map { it + 1 }.filter { it + 1 in both }
+    }
+
+    /** Nửa sau so với nửa đầu, hoặc `null` khi quá ít khoảng để nói về xu hướng. */
+    private fun change(values: List<Double>): Double? {
+        if (values.size < MIN_CLEAN_INTERVALS) return null
+        val half = values.size / 2
+        return (median(values.take(half)) / median(values.takeLast(half)) - 1) * 100
     }
 
     /**
@@ -108,7 +157,7 @@ object PracticeAnalyzer {
                 if ((pass to end.stepIndex) in mistakes) dirty = true
                 if (end.startBeat - start.startBeat < 1.0 - BEAT_EPSILON) continue
                 val written = tempoMap.beatToMs(end.startBeat) - tempoMap.beatToMs(start.startBeat)
-                out += Interval(pass, end.measureIndex, (end.onsetMs - start.onsetMs) / written, !dirty)
+                out += Interval(pass, start.measureIndex, end.measureIndex, (end.onsetMs - start.onsetMs) / written, !dirty)
                 from = i
                 dirty = false
             }

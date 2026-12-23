@@ -51,13 +51,13 @@ class PracticeAnalyzerTest {
         val t = tempoOf(List(12) { 1000.0 })!!
         assertEquals(60.0, t.bpm, 1e-9)
         assertEquals(0.0, t.spreadPercent, 1e-9)
-        assertEquals(0.0, t.changePercent, 1e-9)
+        assertEquals(0.0, t.changePercent!!, 1e-9)
         assertTrue(t.stalls.isEmpty())
     }
 
     @Test fun `slowing down gives a negative change`() {
         val t = tempoOf(List(6) { 500.0 } + List(6) { 600.0 })!!
-        assertEquals(-16.67, t.changePercent, 0.01)
+        assertEquals(-16.67, t.changePercent!!, 0.01)
     }
 
     @Test fun `interval with a wrong note is excluded but still a stall`() {
@@ -83,6 +83,47 @@ class PracticeAnalyzerTest {
         val t = PracticeAnalyzer.analyze(emptyList(), timings(gaps, beatsPerStep = 0.5), empty, tempo).waitTempo!!
         assertEquals(8, t.cleanIntervals)
         assertEquals(0.0, t.spreadPercent, 1e-9)
+    }
+
+    /** Ô 1–3 một tay đánh 500 ms/phách, ô 4–6 hai tay đánh 1000 ms/phách (mỗi ô 4 bước). */
+    private fun oneThenTwoHands(): WaitTempo {
+        val log = (0 until 24).flatMap { step ->
+            val right = j(step)
+            if (step < 12) listOf(right) else listOf(right, j(step, hand = Hand.LEFT, pitch = 48))
+        }
+        return tempoOf(List(23) { if (it < 12) 500.0 else 1000.0 }, log)!!
+    }
+
+    @Test fun `tempo is reported apart for one hand and two hand measures`() {
+        val (one, both) = oneThenTwoHands().sections
+        assertEquals(listOf(0, 1, 2), one.measureIndexes)
+        assertEquals(listOf(3, 4, 5), both.measureIndexes)
+        assertEquals(false to true, one.bothHands to both.bothHands)
+        assertEquals(120.0, one.bpm, 1e-9)
+        assertEquals(60.0, both.bpm, 1e-9)
+    }
+
+    @Test fun `slower two hand part is not called slowing down`() {
+        val t = oneThenTwoHands()
+        assertEquals(0.0, t.changePercent!!, 1e-9)
+        assertEquals(0.0, t.spreadPercent, 1e-9)
+    }
+
+    @Test fun `lone held measure between two hand measures stays in the two hand group`() {
+        // Ô 2 chỉ có nốt tay phải, ô 1 và ô 3 có cả hai tay
+        val log = (0 until 12).flatMap { step ->
+            val right = j(step)
+            if (step / 4 == 1) listOf(right) else listOf(right, j(step, hand = Hand.LEFT, pitch = 48))
+        }
+        val section = tempoOf(List(11) { 500.0 }, log)!!.sections.single()
+        assertEquals(true, section.bothHands)
+        assertEquals(listOf(0, 1, 2), section.measureIndexes)
+    }
+
+    @Test fun `only intervals taking twice as long are stalls`() {
+        val t = tempoOf(List(12) { if (it == 3) 900.0 else if (it == 8) 1100.0 else 500.0 })!!
+        assertEquals(1, t.stalls.size)
+        assertEquals(120.0, t.stalls[0].slowerPercent, 1e-9)
     }
 
     @Test fun `too few intervals gives no tempo`() {

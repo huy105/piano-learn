@@ -49,7 +49,7 @@ Mỗi mục gồm: lượt loop, bước, ô nhịp, tay, nốt cần bấm, n�
 | Tempo thực tế | Trung vị thời gian mỗi phách, đổi ra BPM | Wait |
 | Độ đều nhịp | Trung vị độ lệch (%) so với tempo thực tế | Wait |
 | Xu hướng tempo | So nửa đầu với nửa sau (nhanh dần, chậm dần) | Wait |
-| Chỗ khựng | Khoảng chậm hơn tempo thực tế trên 25%, kèm ô nhịp | Wait |
+| Chỗ khựng | Khoảng mất gấp đôi thời gian so với tempo thực tế, kèm ô nhịp | Wait |
 | Giữ nốt | Thời gian giữ thật chia cho thời gian theo bản nhạc | Play |
 | Lực bấm | Trung bình và độ lệch theo từng tay | Đàn thật |
 | Hợp âm | Khoảng cách giữa nốt đầu và nốt cuối | Cả hai |
@@ -65,8 +65,9 @@ Với hai bước liên tiếp: `thời gian mỗi phách = (t2 − t1) / số p
 - Các khoảng ngắn hơn 1 phách được gộp cho đủ 1 phách, để giảm nhiễu do độ trễ Bluetooth.
 - Dưới 8 khoảng sạch thì ghi "chưa đủ dữ liệu".
 - Tempo đã chọn chỉ để đối chiếu, đánh chậm mà đều vẫn tính là đều.
+- Ô một tay và ô hai tay được đo riêng (nhóm cần ít nhất 6 khoảng); xu hướng và độ đều chỉ so trong cùng nhóm.
 
-Các ngưỡng 25% và 8 khoảng là giá trị khởi đầu, chỉnh lại sau khi thử với đàn thật.
+Ngưỡng khựng ban đầu là 25%, sau bản ghi đầu tiên với đàn thật đã nâng lên gấp đôi vì báo quá nhiều chỗ.
 
 Số liệu không tính được thì ghi `null`, ví dụ lực bấm khi dùng bàn phím ảo.
 

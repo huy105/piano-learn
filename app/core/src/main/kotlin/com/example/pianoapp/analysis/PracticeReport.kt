@@ -15,18 +15,36 @@ data class OffsetStats(val medianMs: Double, val stdDevMs: Double, val count: In
 data class Stall(val pass: Int, val measureIndex: Int, val slowerPercent: Double)
 
 /**
+ * Tempo của các ô cùng kiểu: chỉ một tay, hoặc ghép hai tay (hai kiểu khó khác nhau nên không gộp).
+ *
+ * @param bothHands các ô có nốt của cả hai tay
+ * @param measureIndexes ô nhịp thuộc nhóm, tính từ 0
+ * @param changePercent nửa sau so với nửa đầu của nhóm: dương là nhanh dần; `null` là chưa đủ dữ liệu
+ */
+data class TempoSection(
+    val bothHands: Boolean,
+    val measureIndexes: List<Int>,
+    val bpm: Double,
+    val spreadPercent: Double,
+    val changePercent: Double?,
+    val cleanIntervals: Int,
+)
+
+/**
  * Nhịp ở Wait mode.
  *
  * @param bpm tempo thực tế người chơi đánh, quy về BPM đầu bài
- * @param spreadPercent độ lệch điển hình so với tempo đó
- * @param changePercent nửa sau so với nửa đầu: dương là nhanh dần, âm là chậm dần
+ * @param spreadPercent độ lệch điển hình so với tempo của nhóm ô cùng kiểu
+ * @param changePercent xu hướng của nhóm nhiều dữ liệu nhất; `null` là chưa đủ dữ liệu
+ * @param sections tempo theo kiểu ô; nhóm quá ít dữ liệu thì không có
  */
 data class WaitTempo(
     val bpm: Double,
     val spreadPercent: Double,
-    val changePercent: Double,
+    val changePercent: Double?,
     val cleanIntervals: Int,
     val stalls: List<Stall>,
+    val sections: List<TempoSection>,
 )
 
 /** Thời gian giữ thật chia cho thời gian theo bản nhạc: 1.0 là đủ, nhỏ hơn là ngắt sớm. */

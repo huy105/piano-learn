@@ -116,18 +116,42 @@ private fun WaitTiming(tempo: JSONObject?, targetBpm: Int) {
     }
     Line("Tempo thực tế (đã chọn $targetBpm)", "${tempo.getDouble("bpm").roundToInt()} BPM")
     Line("Lệch nhịp điển hình", "±${tempo.getDouble("spreadPercent").roundToInt()}%")
-    val change = tempo.getDouble("changePercent").roundToInt()
-    Line(
-        "Xu hướng",
-        when {
-            abs(change) < 5 -> "Giữ ổn định"
-            change > 0 -> "Nhanh dần (+$change%)"
-            else -> "Chậm dần ($change%)"
-        },
-    )
+    // Bản ghi cũ không có "sections": chỉ hiện một xu hướng chung
+    val sections = tempo.optJSONArray("sections")
+    if (sections != null && sections.length() > 1) {
+        for (i in 0 until sections.length()) {
+            val s = sections.getJSONObject(i)
+            val label = if (s.getString("hands") == "BOTH") "Hai tay" else "Một tay"
+            val measures = s.getJSONArray("measures")
+            val ranges = measureRanges((0 until measures.length()).map { measures.getInt(it) })
+            val trend = if (s.isNull("changePercent")) "" else ", " + trendText(s.getDouble("changePercent")).lowercase()
+            Line("$label (ô $ranges)", "${s.getDouble("bpm").roundToInt()} BPM$trend")
+        }
+    } else if (!tempo.isNull("changePercent")) {
+        Line("Xu hướng", trendText(tempo.getDouble("changePercent")))
+    }
     val stalls = tempo.getJSONArray("stalls")
     val measures = (0 until stalls.length()).map { stalls.getJSONObject(it).getInt("measure") }.distinct()
     Line("Chỗ khựng", if (measures.isEmpty()) "Không có" else "Ô ${measures.joinToString(", ")}")
+}
+
+private fun trendText(percent: Double): String {
+    val change = percent.roundToInt()
+    return when {
+        abs(change) < 5 -> "Giữ ổn định"
+        change > 0 -> "Nhanh dần (+$change%)"
+        else -> "Chậm dần ($change%)"
+    }
+}
+
+/** [1, 2, 3, 5] thành "1–3, 5". */
+private fun measureRanges(sorted: List<Int>): String {
+    val ranges = mutableListOf<IntRange>()
+    sorted.forEach { m ->
+        val last = ranges.lastOrNull()
+        if (last != null && m == last.last + 1) ranges[ranges.lastIndex] = last.first..m else ranges += m..m
+    }
+    return ranges.joinToString(", ") { if (it.first == it.last) "${it.first}" else "${it.first}–${it.last}" }
 }
 
 @Composable
