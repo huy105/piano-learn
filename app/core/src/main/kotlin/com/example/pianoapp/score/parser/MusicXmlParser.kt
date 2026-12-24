@@ -4,6 +4,8 @@ import com.example.pianoapp.score.model.Hand
 import com.example.pianoapp.score.model.Measure
 import com.example.pianoapp.score.model.NoteEvent
 import com.example.pianoapp.score.model.Score
+import com.example.pianoapp.score.model.Slur
+import com.example.pianoapp.score.model.SlurNote
 import com.example.pianoapp.score.model.TempoChange
 import com.example.pianoapp.score.model.TempoMap
 import com.example.pianoapp.score.model.TimeSignature
@@ -59,6 +61,7 @@ class MusicXmlParser(private val newParser: () -> XmlPullParser) {
         val cursorBeats = sortedSetOf<Long>()
         val staffHands = mutableListOf<Hand>()
         var scoreTimeSig: TimeSignature? = null
+        val slurs = mutableListOf<Slur>()
 
         parts.forEachIndexed { partIdx, part ->
             var divisions = 1.0
@@ -67,6 +70,8 @@ class MusicXmlParser(private val newParser: () -> XmlPullParser) {
             var nextMeasureStart = 0.0
             // tie đang mở: (pitch, staff) -> index trong notes
             val openTies = mutableMapOf<Pair<Int, Int>, Int>()
+            // dấu luyến đang mở, theo số hiệu của thẻ <slur>
+            val openSlurs = mutableMapOf<String, OpenSlur>()
 
             fun handOf(staff: Int): Hand =
                 if (parts.size >= 2 && staves == 1) (if (partIdx == 0) Hand.RIGHT else Hand.LEFT)
@@ -122,6 +127,9 @@ class MusicXmlParser(private val newParser: () -> XmlPullParser) {
                                 val tieTypes = el.children("tie").mapNotNull { it.attrs["type"] }
                                 val tieKey = pitch to staff
                                 val openIdx = openTies[tieKey]
+                                // Nốt nối dây không bấm lại: dấu luyến tính từ nốt đầu của dây nối
+                                val pressedAt = if ("stop" in tieTypes && openIdx != null) notes[openIdx].startBeat else absStart
+                                collectSlurs(el, openSlurs, staff, SlurNote(pressedAt, pitch), handOf(staff), mi, slurs)
                                 if ("stop" in tieTypes && openIdx != null) {
                                     val prev = notes[openIdx]
                                     notes[openIdx] = prev.copy(durationBeats = absStart + dur - prev.startBeat)
@@ -165,9 +173,40 @@ class MusicXmlParser(private val newParser: () -> XmlPullParser) {
             measures = measures,
             tempoMap = TempoMap(tempos),
             timeSignature = scoreTimeSig ?: TimeSignature(),
+            slurs = slurs.sortedBy { it.notes.first().startBeat },
             cursorBeats = cursorBeats.map { it / KEY_SCALE },
             staffHands = staffHands,
         )
+    }
+
+    private class OpenSlur(val staff: Int, val voice: String?, val hand: Hand, val measureIndex: Int) {
+        val notes = mutableListOf<SlurNote>()
+    }
+
+    /** Mở, thêm nốt và đóng dấu luyến. Nốt thuộc dấu luyến khi cùng khuông, cùng bè với nốt mở. */
+    private fun collectSlurs(
+        note: XmlElement,
+        open: MutableMap<String, OpenSlur>,
+        staff: Int,
+        slurNote: SlurNote,
+        hand: Hand,
+        measureIndex: Int,
+        out: MutableList<Slur>,
+    ) {
+        val voice = note.childText("voice")
+        val marks = note.children("notations").flatMap { it.children("slur") }
+        marks.filter { it.attrs["type"] == "start" }.forEach {
+            open[it.attrs["number"] ?: "1"] = OpenSlur(staff, voice, hand, measureIndex)
+        }
+        val stops = marks.filter { it.attrs["type"] == "stop" }.map { it.attrs["number"] ?: "1" }
+        open.forEach { (number, slur) ->
+            if (number in stops || (slur.staff == staff && slur.voice == voice)) slur.notes += slurNote
+        }
+        stops.forEach { number ->
+            val slur = open.remove(number) ?: return@forEach
+            val distinct = slur.notes.distinct()
+            if (distinct.map { it.startBeat }.distinct().size > 1) out += Slur(slur.hand, slur.measureIndex, distinct)
+        }
     }
 
     private fun metronomeBpm(direction: XmlElement): Double? {

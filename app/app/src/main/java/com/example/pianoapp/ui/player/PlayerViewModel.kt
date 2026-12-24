@@ -373,6 +373,7 @@ class PlayerViewModel(
             (currentEngine as? WaitModeEngine)?.stepTimings().orEmpty(),
             recording,
             sc.tempoMap,
+            sc.slurs,
         )
         appScope.launch {
             try {

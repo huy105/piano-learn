@@ -81,6 +81,8 @@ fun RecordingDialog(recording: SavedRecording, onShare: () -> Unit, onDelete: ()
                 if (play) PlayTiming(summary.optJSONObject("offsets"))
                 else WaitTiming(summary.optJSONObject("waitTempo"), session.getInt("bpm"))
 
+                summary.optJSONObject("slurs")?.let { Slurs(it) }
+
                 MeasureTable(report, play)
                 if (session.getString("input") == "virtual") {
                     Text("Bàn phím ảo không đo được lực bấm và pedal.", style = MaterialTheme.typography.bodySmall)
@@ -134,6 +136,26 @@ private fun WaitTiming(tempo: JSONObject?, targetBpm: Int) {
     val measures = (0 until stalls.length()).map { stalls.getJSONObject(it).getInt("measure") }.distinct()
     Line("Chỗ khựng", if (measures.isEmpty()) "Không có" else "Ô ${measures.joinToString(", ")}")
 }
+
+@Composable
+private fun Slurs(slurs: JSONObject) {
+    val breaks = slurs.getJSONArray("breaks")
+    Text("Dấu luyến", Modifier.padding(top = 10.dp), fontWeight = FontWeight.Bold)
+    Line("Ngón nối liền", "${slurs.getInt("fingerConnected")}/${slurs.getInt("transitions")}")
+    for (i in 0 until minOf(breaks.length(), MAX_BREAKS)) {
+        val b = breaks.getJSONObject(i)
+        val pedal = if (b.getBoolean("coveredByPedal")) " (pedal che)" else ""
+        Line(
+            "Ô ${b.getInt("measure")}: ${b.getString("from")} → ${b.getString("to")}",
+            "hở ${b.getDouble("gapMs").roundToInt()} ms$pedal",
+        )
+    }
+    if (breaks.length() > MAX_BREAKS) {
+        Text("Còn ${breaks.length() - MAX_BREAKS} chỗ nữa trong file chia sẻ.", style = MaterialTheme.typography.bodySmall)
+    }
+}
+
+private const val MAX_BREAKS = 8
 
 private fun trendText(percent: Double): String {
     val change = percent.roundToInt()

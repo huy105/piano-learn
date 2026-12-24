@@ -58,6 +58,25 @@ data class ChordStats(val medianSpreadMs: Double, val maxSpreadMs: Double, val c
 /** @param measureIndexes ô nhịp đang đánh ở mỗi lần đạp */
 data class PedalStats(val presses: Int, val measureIndexes: List<Int>)
 
+/**
+ * Một chỗ ngón tay không nối liền trong dấu luyến.
+ *
+ * @param gapMs từ lúc nhả nốt trước tới lúc bấm nốt sau
+ * @param coveredByPedal pedal đạp suốt khoảng hở nên tai vẫn nghe liền
+ */
+data class SlurBreak(
+    val pass: Int,
+    val measureIndex: Int,
+    val hand: Hand,
+    val fromPitches: List<Int>,
+    val toPitches: List<Int>,
+    val gapMs: Double,
+    val coveredByPedal: Boolean,
+)
+
+/** @param transitions số lần chuyển nốt trong dấu luyến đã chấm; [breaks] là các lần bị hở */
+data class SlurStats(val transitions: Int, val breaks: List<SlurBreak>)
+
 /** Số liệu của một bản ghi. `null` nghĩa là không tính được (sai chế độ, thiếu dữ liệu, bàn phím ảo). */
 data class PracticeReport(
     val byMeasure: List<MeasureCounts>,
@@ -68,4 +87,5 @@ data class PracticeReport(
     val velocity: Map<Hand, VelocityStats>?,
     val chords: ChordStats?,
     val pedal: PedalStats?,
+    val slurs: SlurStats?,
 )

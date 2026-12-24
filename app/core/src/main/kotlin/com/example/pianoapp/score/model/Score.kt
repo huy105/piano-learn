@@ -28,6 +28,12 @@ data class NoteEvent(
     val measureIndex: Int,
 )
 
+/** Một nốt nằm dưới dấu luyến, nhận ra bằng vị trí và cao độ. */
+data class SlurNote(val startBeat: Double, val pitch: Int)
+
+/** Dấu luyến: các nốt (hoặc hợp âm) phải nối liền nhau, theo thứ tự thời gian. */
+data class Slur(val hand: Hand, val measureIndex: Int, val notes: List<SlurNote>)
+
 data class TimeSignature(val beats: Int = 4, val beatType: Int = 4) {
     /** Độ dài một ô nhịp tính bằng phách nốt đen. */
     val quarterBeatsPerMeasure: Double get() = beats * 4.0 / beatType
@@ -56,6 +62,7 @@ data class Score(
     val cursorBeats: List<Double>,
     /** Tay của từng khuông theo thứ tự khuông trên sheet (dùng để làm mờ một tay). */
     val staffHands: List<Hand>,
+    val slurs: List<Slur> = emptyList(),
 ) {
     val minPitch: Int? get() = notes.minOfOrNull { it.pitch }
     val maxPitch: Int? get() = notes.maxOfOrNull { it.pitch }

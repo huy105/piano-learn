@@ -7,6 +7,8 @@ import com.example.pianoapp.midi.InputSource
 import com.example.pianoapp.midi.RecordedNote
 import com.example.pianoapp.midi.Recording
 import com.example.pianoapp.score.model.Hand
+import com.example.pianoapp.score.model.Slur
+import com.example.pianoapp.score.model.SlurNote
 import com.example.pianoapp.score.model.TempoMap
 import kotlin.math.abs
 import kotlin.math.sqrt
@@ -20,6 +22,8 @@ object PracticeAnalyzer {
     const val STALL_RATIO = 2.0
     /** Số khoảng sạch tối thiểu để báo tempo của một nhóm ô. */
     const val MIN_SECTION_INTERVALS = 6
+    /** Trong dấu luyến, nhả nốt trước sớm hơn nốt sau quá chừng này là bị hở. */
+    const val SLUR_GAP_MS = 30.0
 
     private const val BEAT_EPSILON = 1e-6
 
@@ -32,6 +36,7 @@ object PracticeAnalyzer {
         timings: List<StepTiming>,
         recording: Recording,
         tempoMap: TempoMap,
+        slurs: List<Slur> = emptyList(),
     ): PracticeReport {
         val played = matchRecording(judgements, recording)
         return PracticeReport(
@@ -43,6 +48,7 @@ object PracticeAnalyzer {
             velocity = velocity(played),
             chords = chords(judgements),
             pedal = pedal(judgements, recording),
+            slurs = slurs(slurs, played, recording),
         )
     }
 
@@ -207,6 +213,49 @@ object PracticeAnalyzer {
         if (spreads.isEmpty()) return null
         return ChordStats(median(spreads), spreads.max(), spreads.size)
     }
+
+    /**
+     * So lúc nhả nốt trước với lúc bấm nốt sau trong từng dấu luyến. Chỉ chấm đàn thật: chạm màn hình
+     * không phải cách bấm phím. Hai nốt kế nhau trùng cao độ thì bắt buộc nhả nên bỏ qua.
+     * `null` khi không chấm được lần chuyển nốt nào.
+     */
+    private fun slurs(slurs: List<Slur>, played: List<Played>, recording: Recording): SlurStats? {
+        if (slurs.isEmpty()) return null
+        val byNote = played.filter { it.press.source == InputSource.MIDI }
+            .groupBy { slurKey(it.judgement.startBeat ?: -1.0, it.judgement.playedPitch!!) }
+        var transitions = 0
+        val breaks = mutableListOf<SlurBreak>()
+        slurs.forEach { slur ->
+            val groups = slur.notes.groupBy { it.startBeat }.toSortedMap().values.toList()
+            groups.zipWithNext().forEach next@{ (from, to) ->
+                if (from.any { a -> to.any { it.pitch == a.pitch } }) return@next
+                fun plays(notes: List<SlurNote>) =
+                    notes.flatMap { byNote[slurKey(it.startBeat, it.pitch)].orEmpty() }.groupBy { it.judgement.pass }
+                val next = plays(to)
+                plays(from).forEach pass@{ (pass, first) ->
+                    val second = next[pass] ?: return@pass
+                    // Hợp âm: chỉ cần một ngón còn giữ là tiếng đã nối
+                    val release = first.mapNotNull { p -> p.heldMs?.let { p.judgement.timeMs + it } }.maxOrNull()
+                        ?: return@pass
+                    val onset = second.minOf { it.judgement.timeMs }
+                    transitions++
+                    if (onset - release > SLUR_GAP_MS) {
+                        breaks += SlurBreak(
+                            pass, slur.measureIndex, slur.hand, from.map { it.pitch }, to.map { it.pitch },
+                            onset - release, pedalHeld(recording, release, onset),
+                        )
+                    }
+                }
+            }
+        }
+        return if (transitions == 0) null else SlurStats(transitions, breaks.sortedWith(compareBy({ it.pass }, { it.measureIndex })))
+    }
+
+    private fun slurKey(startBeat: Double, pitch: Int) = Math.round(startBeat * 1000) to pitch
+
+    private fun pedalHeld(recording: Recording, fromMs: Double, toMs: Double): Boolean =
+        recording.pedals.lastOrNull { it.timeMs <= fromMs }?.isDown == true &&
+            recording.pedals.none { it.timeMs > fromMs && it.timeMs < toMs && !it.isDown }
 
     /** `null` khi không đánh bằng đàn thật (bàn phím ảo không có pedal). */
     private fun pedal(log: List<Judgement>, recording: Recording): PedalStats? {

@@ -20,6 +20,7 @@ enum class JudgementResult { CORRECT, WRONG, MISSED, LATE_CHORD }
  * @param nearestStepIndex Play mode, chỉ với `WRONG`: bước gần nhất theo thời gian có cùng cao độ,
  *   để phân biệt bấm lệch nhịp với bấm nhầm phím
  * @param nearestOffsetMs độ lệch so với [nearestStepIndex]
+ * @param startBeat vị trí trong bản nhạc của nốt cần bấm; `null` với `WRONG`
  */
 data class Judgement(
     val pass: Int,
@@ -34,6 +35,7 @@ data class Judgement(
     val nearestStepIndex: Int? = null,
     val nearestOffsetMs: Double? = null,
     val expectedDurationMs: Double? = null,
+    val startBeat: Double? = null,
 )
 
 /**
@@ -71,4 +73,5 @@ internal fun Step.judge(
     timeMs = timeMs,
     offsetMs = offsetMs,
     expectedDurationMs = expectedDurationMs,
+    startBeat = startBeat,
 )
