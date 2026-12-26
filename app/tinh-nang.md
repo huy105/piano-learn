@@ -88,6 +88,8 @@ App Android học piano (bản 0.2.12, Android 8.0 trở lên). Tài liệu này
 | Dấu luyến: ngón có nối liền không, chỗ hở có được pedal che không | Đàn thật, file MusicXML |
 
 - Hộp tóm tắt hiện ô nên tập, so với lượt trước, đúng sai, nhịp, dấu luyến, lực bấm và độ lệch giữa hai tay, nốt quá nhẹ, giữ nốt và bảng theo ô. Pedal và số đếm theo tay chỉ nằm trong file.
+- Hộp tóm tắt chia ba cột trên tablet ngang; bảng theo ô cuộn được khi quá 17 ô.
+- Menu ⋯ có **So sánh các bản ghi**: mỗi lượt một dòng, tô xanh giá trị tốt nhất trong các lượt cùng đoạn, cùng chế độ và tay.
 - Menu ⋯ có mục xoá tất cả bản ghi của bài đang mở (có hỏi lại).
 - Đo nhịp ở Wait mode cần ít nhất 8 khoảng không bấm sai. Mất gấp đôi thời gian so với tempo đang đánh mới tính là khựng.
 - Dấu luyến: nhả nốt trước sớm hơn nốt sau quá 30 ms là hở. Giữ chồng nốt không bị tính lỗi; hai nốt kế nhau trùng cao độ không được chấm.

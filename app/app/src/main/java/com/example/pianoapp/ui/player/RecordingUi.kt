@@ -1,6 +1,20 @@
 package com.example.pianoapp.ui.player
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.ScrollState
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.ColumnScope
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.material3.Surface
+import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.window.Dialog
+import androidx.compose.ui.window.DialogProperties
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -11,7 +25,6 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -57,11 +70,41 @@ fun RecordingBar(seconds: Long, noteCount: Int) {
     }
 }
 
+/** Hộp thoại rộng gần hết màn hình (AlertDialog bị giới hạn bề ngang, không đủ cho tablet). */
+@Composable
+fun WideDialog(onDismiss: () -> Unit, content: @Composable ColumnScope.() -> Unit) {
+    Dialog(onDismissRequest = onDismiss, properties = DialogProperties(usePlatformDefaultWidth = false)) {
+        Surface(
+            Modifier.fillMaxWidth(0.94f).widthIn(max = 1180.dp).padding(vertical = 16.dp),
+            shape = MaterialTheme.shapes.extraLarge,
+            color = MaterialTheme.colorScheme.surfaceContainerHigh,
+        ) {
+            Column(Modifier.padding(horizontal = 24.dp, vertical = 20.dp), content = content)
+        }
+    }
+}
+
+/** Thanh trượt nhìn thấy được cho vùng cuộn dọc. Đặt trước `verticalScroll` trong chuỗi modifier. */
+fun Modifier.scrollbar(state: ScrollState, color: Color): Modifier = drawWithContent {
+    drawContent()
+    if (state.maxValue in 1 until Int.MAX_VALUE) {
+        val total = size.height + state.maxValue
+        val width = 4.dp.toPx()
+        drawRoundRect(
+            color,
+            topLeft = Offset(size.width - width, state.value * size.height / total),
+            size = Size(width, size.height * size.height / total),
+            cornerRadius = CornerRadius(width / 2),
+        )
+    }
+}
+
 /** Tóm tắt một bản ghi, đọc từ chính file báo cáo nên bản ghi cũ xem lại được y hệt. */
 @Composable
 fun RecordingDialog(
     recording: SavedRecording,
     previous: SavedRecording?,
+    measureCount: Int,
     onShare: () -> Unit,
     onDelete: () -> Unit,
     onDismiss: () -> Unit,
@@ -72,45 +115,76 @@ fun RecordingDialog(
     val colors = LocalNoteColors.current
     val play = session.getString("mode") == "PLAY"
     val hands = when (session.getString("hands")) { "LEFT" -> "tay trái"; "RIGHT" -> "tay phải"; else -> "2 tay" }
+    // Đánh chưa tới cuối đoạn đã chọn thì nói rõ, kẻo tưởng ít lỗi hơn
+    val end = session.optJSONObject("loop")?.getInt("toMeasure") ?: measureCount
+    val last = playedMeasures(report).maxOrNull()
+    val stopped = if (last != null && last < end) " · dừng ở ô $last" else ""
 
-    AlertDialog(
-        onDismissRequest = onDismiss,
-        title = { Text("Bản ghi") },
-        text = {
-            Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                Text(
-                    "${recordingLabel(recording)} · $hands · dài ${clock((session.getDouble("durationMs") / 1000).toLong())}",
-                    style = MaterialTheme.typography.bodySmall,
-                )
-                Line("Nốt đúng", "${summary.getInt("correct")}", colors.correct)
-                Line("Bấm sai", "${summary.getInt("wrong")}", colors.wrong)
-                if (play) Line("Trượt", "${summary.getInt("missed")}", colors.wrong)
-                if (summary.getInt("lateChord") > 0) Line("Hợp âm chưa cùng lúc", "${summary.getInt("lateChord")}", colors.wrong)
+    val overview: @Composable () -> Unit = {
+        Line("Nốt đúng", "${summary.getInt("correct")}", colors.correct)
+        Line("Bấm sai", "${summary.getInt("wrong")}", colors.wrong)
+        if (play) Line("Trượt", "${summary.getInt("missed")}", colors.wrong)
+        if (summary.getInt("lateChord") > 0) Line("Hợp âm chưa cùng lúc", "${summary.getInt("lateChord")}", colors.wrong)
+        WeakMeasures(report, play)
+        if (previous != null) Progress(previous, report, play)
+    }
+    val details: @Composable () -> Unit = {
+        Header("Nhịp")
+        if (play) PlayTiming(summary.optJSONObject("offsets"))
+        else {
+            WaitTiming(summary.optJSONObject("waitTempo"), session.getInt("bpm"))
+            targetMeasureMs(report)?.let { Line("Đúng tempo đã chọn", "${seconds(it)} mỗi ô") }
+            val durations = measureDurations(report)
+            if (previous == null && durations.isNotEmpty()) Line("Trung bình mỗi ô", seconds(durations.values.average()))
+        }
+        summary.optJSONObject("slurs")?.let { Slurs(it) }
+        Hands(report, summary)
+        if (session.getString("input") == "virtual") {
+            Text("Bàn phím ảo không đo được lực bấm và pedal.", style = MaterialTheme.typography.bodySmall)
+        }
+    }
 
-                WeakMeasures(report, play)
-                if (previous != null) Progress(previous, report, play)
-
-                Text("Nhịp", Modifier.padding(top = 10.dp), fontWeight = FontWeight.Bold)
-                if (play) PlayTiming(summary.optJSONObject("offsets"))
-                else WaitTiming(summary.optJSONObject("waitTempo"), session.getInt("bpm"))
-
-                summary.optJSONObject("slurs")?.let { Slurs(it) }
-                Hands(report, summary)
-
-                MeasureTable(report, play)
-                if (session.getString("input") == "virtual") {
-                    Text("Bàn phím ảo không đo được lực bấm và pedal.", style = MaterialTheme.typography.bodySmall)
+    WideDialog(onDismiss) {
+        Text("Bản ghi", style = MaterialTheme.typography.headlineSmall)
+        Text(
+            "${recordingLabel(recording)} · $hands · dài ${clock((session.getDouble("durationMs") / 1000).toLong())}$stopped",
+            style = MaterialTheme.typography.bodySmall,
+        )
+        BoxWithConstraints(Modifier.weight(1f, fill = false).padding(top = 8.dp)) {
+            if (maxWidth >= THREE_COLUMN_WIDTH) {
+                Row(horizontalArrangement = Arrangement.spacedBy(28.dp)) {
+                    Column(Modifier.weight(1f).verticalScroll(rememberScrollState())) { overview() }
+                    Column(Modifier.weight(1f).verticalScroll(rememberScrollState())) { details() }
+                    Column(Modifier.weight(0.85f)) { MeasureTable(report, play, scrolls = true) }
+                }
+            } else {
+                // Tablet để dọc: một cột
+                Column(Modifier.verticalScroll(rememberScrollState())) {
+                    overview()
+                    details()
+                    MeasureTable(report, play, scrolls = false)
                 }
             }
-        },
-        confirmButton = { Button(onClick = onShare) { Text("Chia sẻ") } },
-        dismissButton = {
-            Row {
-                TextButton(onClick = onDelete) { Text("Xoá") }
-                TextButton(onClick = onDismiss) { Text("Đóng") }
-            }
-        },
-    )
+        }
+        Row(Modifier.fillMaxWidth().padding(top = 12.dp), horizontalArrangement = Arrangement.End) {
+            TextButton(onClick = onDelete) { Text("Xoá") }
+            TextButton(onClick = onDismiss) { Text("Đóng") }
+            Button(onClick = onShare) { Text("Chia sẻ") }
+        }
+    }
+}
+
+private val THREE_COLUMN_WIDTH = 840.dp
+
+/** Số thứ tự (từ 1) các ô đã được chấm trong bản ghi. */
+internal fun playedMeasures(report: JSONObject): List<Int> {
+    val rows = report.getJSONArray("byMeasure")
+    return (0 until rows.length()).map { rows.getJSONObject(it).getInt("measure") }
+}
+
+@Composable
+private fun Header(text: String) {
+    Text(text, Modifier.padding(top = 10.dp), fontWeight = FontWeight.Bold)
 }
 
 @Composable
@@ -154,22 +228,16 @@ private fun WaitTiming(tempo: JSONObject?, targetBpm: Int) {
 @Composable
 private fun Slurs(slurs: JSONObject) {
     val breaks = slurs.getJSONArray("breaks")
-    Text("Dấu luyến", Modifier.padding(top = 10.dp), fontWeight = FontWeight.Bold)
+    Header("Dấu luyến")
     Line("Ngón nối liền", "${slurs.getInt("fingerConnected")}/${slurs.getInt("transitions")}")
-    for (i in 0 until minOf(breaks.length(), MAX_BREAKS)) {
-        val b = breaks.getJSONObject(i)
-        val pedal = if (b.getBoolean("coveredByPedal")) " (pedal che)" else ""
-        Line(
-            "Ô ${b.getInt("measure")}: ${b.getString("from")} → ${b.getString("to")}",
-            "hở ${b.getDouble("gapMs").roundToInt()} ms$pedal",
-        )
-    }
-    if (breaks.length() > MAX_BREAKS) {
-        Text("Còn ${breaks.length() - MAX_BREAKS} chỗ nữa trong file chia sẻ.", style = MaterialTheme.typography.bodySmall)
-    }
+    (0 until breaks.length()).map { breaks.getJSONObject(it) }.groupBy { it.getInt("measure") }.toSortedMap()
+        .forEach { (measure, items) ->
+            val heard = items.count { !it.getBoolean("coveredByPedal") }
+            val pedal = if (heard == 0) " (pedal che)" else " · $heard nghe bị ngắt"
+            val longest = items.maxOf { it.getDouble("gapMs") }.roundToInt()
+            Line("Ô $measure: ${items.size} chỗ", "hở tối đa $longest ms$pedal")
+        }
 }
-
-private const val MAX_BREAKS = 8
 
 private fun trendText(percent: Double): String {
     val change = percent.roundToInt()
@@ -181,7 +249,7 @@ private fun trendText(percent: Double): String {
 }
 
 /** [1, 2, 3, 5] thành "1–3, 5". */
-private fun measureRanges(sorted: List<Int>): String {
+internal fun measureRanges(sorted: List<Int>): String {
     val ranges = mutableListOf<IntRange>()
     sorted.forEach { m ->
         val last = ranges.lastOrNull()
@@ -191,31 +259,31 @@ private fun measureRanges(sorted: List<Int>): String {
 }
 
 @Composable
-private fun MeasureTable(report: JSONObject, play: Boolean) {
+private fun ColumnScope.MeasureTable(report: JSONObject, play: Boolean, scrolls: Boolean) {
     val rows = report.getJSONArray("byMeasure")
     if (rows.length() == 0) return
     // Tính từ danh sách nốt nên bản ghi cũ cũng có
     val durations = if (play) emptyMap() else measureDurations(report)
-    Column(Modifier.padding(top = 10.dp)) {
-        if (durations.isNotEmpty()) {
-            Line("Trung bình mỗi ô", seconds(durations.values.average()))
-            targetMeasureMs(report)?.let { Line("Đúng tempo đã chọn", "${seconds(it)} mỗi ô") }
-        }
-        val time = if (play) emptyList() else listOf("Thời gian")
-        TableRow(listOf("Ô nhịp") + time + listOf("Đúng", "Sai", if (play) "Trượt" else "Chờ lâu nhất"), bold = true)
+    val third = if (play) "Trượt" else null
+    val time = if (play) emptyList() else listOf("Thời gian")
+    TableRow(listOf("Ô nhịp") + time + listOf("Đúng", "Sai") + listOfNotNull(third), bold = true)
+    val state = rememberScrollState()
+    // Khi cả hộp đã cuộn (một cột) thì bảng hiện hết: weight trong vùng cuộn sẽ co về 0
+    val body = if (!scrolls) Modifier else Modifier.weight(1f, fill = false).heightIn(max = ROW_HEIGHT * VISIBLE_ROWS)
+        .scrollbar(state, MaterialTheme.colorScheme.outline).verticalScroll(state).padding(end = 8.dp)
+    Column(body) {
         for (i in 0 until rows.length()) {
             val m = rows.getJSONObject(i)
-            val last = when {
-                play -> "${m.getInt("missed")}"
-                m.isNull("longestWaitMs") -> "–"
-                else -> seconds(m.getDouble("longestWaitMs"))
-            }
             val measure = m.getInt("measure")
             val duration = if (play) emptyList() else listOf(durations[measure]?.let(::seconds) ?: "–")
-            TableRow(listOf("Ô $measure") + duration + listOf("${m.getInt("correct")}", "${m.getInt("wrong")}", last))
+            val missed = listOfNotNull(if (play) "${m.getInt("missed")}" else null)
+            TableRow(listOf("Ô $measure") + duration + listOf("${m.getInt("correct")}", "${m.getInt("wrong")}") + missed)
         }
     }
 }
+
+private val ROW_HEIGHT = 20.dp
+private const val VISIBLE_ROWS = 17
 
 /** Hai bản ghi so được với nhau khi cùng chế độ và cùng tay. */
 fun comparable(a: SavedRecording, b: SavedRecording): Boolean {
@@ -248,7 +316,7 @@ private fun WeakMeasures(report: JSONObject, play: Boolean) {
             )
         },
     )
-    Text("Nên tập", Modifier.padding(top = 10.dp), fontWeight = FontWeight.Bold)
+    Header("Nên tập")
     if (weak.isEmpty()) {
         Line("Không có ô nào nổi cộm", "")
         return
@@ -265,11 +333,18 @@ private fun WeakMeasures(report: JSONObject, play: Boolean) {
 
 @Composable
 private fun Progress(previous: SavedRecording, report: JSONObject, play: Boolean) {
-    val before = previous.report.getJSONObject("summary")
-    val now = report.getJSONObject("summary")
-    Text("So với lượt trước (${recordingLabel(previous)})", Modifier.padding(top = 10.dp), fontWeight = FontWeight.Bold)
-    fun mistakes(s: JSONObject) = s.getInt("wrong") + s.getInt("missed") + s.getInt("lateChord")
-    Line("Số lỗi", "${mistakes(before)} → ${mistakes(now)}")
+    Header("So với lượt trước (${recordingLabel(previous)})")
+    val common = playedMeasures(report).intersect(playedMeasures(previous.report).toSet()).sorted()
+    if (common.isEmpty()) {
+        Line("Hai lượt không có ô nào chung", "")
+        return
+    }
+    fun mistakes(r: JSONObject): Int {
+        val rows = r.getJSONArray("byMeasure")
+        return (0 until rows.length()).map { rows.getJSONObject(it) }.filter { it.getInt("measure") in common }
+            .sumOf { it.getInt("wrong") + it.getInt("missed") + it.getInt("lateChord") }
+    }
+    Line("Số lỗi (ô ${measureRanges(common)})", "${mistakes(previous.report)} → ${mistakes(report)}")
     if (play) return
     val change = PracticeInsights.compare(measureDurations(previous.report), measureDurations(report)) ?: return
     Line("Trung bình mỗi ô", "${seconds(change.previousAverageMs)} → ${seconds(change.currentAverageMs)}")
@@ -288,7 +363,7 @@ private fun Hands(report: JSONObject, summary: JSONObject) {
         .filter { it.getString("result") == "CORRECT" && it.has("velocity") && it.getInt("velocity") < SOFT_VELOCITY }
     if (velocity == null && chords == null && hold == null) return
 
-    Text("Hai tay", Modifier.padding(top = 10.dp), fontWeight = FontWeight.Bold)
+    Header("Hai tay")
     fun perHand(values: JSONObject, format: (JSONObject) -> String) = listOf("LEFT" to "trái", "RIGHT" to "phải")
         .mapNotNull { (key, name) -> values.optJSONObject(key)?.let { "$name ${format(it)}" } }
         .joinToString(" · ")
@@ -297,16 +372,16 @@ private fun Hands(report: JSONObject, summary: JSONObject) {
     hold?.let { h -> Line("Giữ nốt so với bản nhạc", perHand(h) { "${(it.getDouble("median") * 100).roundToInt()}%" }) }
     if (velocity != null) {
         val where = soft.map { it.getInt("measure") }.distinct().sorted()
-        Line("Nốt quá nhẹ (dưới $SOFT_VELOCITY)", if (soft.isEmpty()) "Không có" else "${soft.size}, ô ${measureRanges(where)}")
+        Line("Nốt quá nhẹ (dưới $SOFT_VELOCITY)", if (soft.isEmpty()) "Không có" else "${soft.size} nốt, ô ${measureRanges(where)}")
     }
 }
 
 private const val SOFT_VELOCITY = 10
 
-private fun seconds(ms: Double) = "%.1f s".format(ms / 1000)
+internal fun seconds(ms: Double) = "%.1f s".format(ms / 1000)
 
 /** Ô (tính từ 1) → thời gian đánh ô đó, ms. */
-private fun measureDurations(report: JSONObject): Map<Int, Double> {
+internal fun measureDurations(report: JSONObject): Map<Int, Double> {
     val notes = report.getJSONArray("notes")
     return MeasureDurations.of(
         (0 until notes.length()).map { notes.getJSONObject(it) }
@@ -321,7 +396,7 @@ private fun TableRow(cells: List<String>, bold: Boolean = false) {
         cells.forEachIndexed { i, cell ->
             Text(
                 cell,
-                Modifier.weight(if (i == cells.lastIndex) 1.6f else 1f),
+                Modifier.weight(if (i <= 1) 1.3f else 1f).height(ROW_HEIGHT),
                 style = MaterialTheme.typography.bodySmall,
                 fontWeight = if (bold) FontWeight.Bold else null,
                 textAlign = if (i == 0) TextAlign.Start else TextAlign.End,
@@ -331,9 +406,9 @@ private fun TableRow(cells: List<String>, bold: Boolean = false) {
 }
 
 @Composable
-private fun Line(label: String, value: String, color: androidx.compose.ui.graphics.Color? = null) {
-    Row(Modifier.fillMaxWidth()) {
-        Text(label, Modifier.weight(1f))
-        Text(value, fontWeight = FontWeight.Bold, color = color ?: MaterialTheme.colorScheme.onSurface)
+private fun Line(label: String, value: String, color: Color? = null) {
+    Row(Modifier.fillMaxWidth().padding(vertical = 2.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+        Text(label, Modifier.weight(1f), style = MaterialTheme.typography.bodyMedium)
+        Text(value, style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.Bold, color = color ?: MaterialTheme.colorScheme.onSurface)
     }
 }

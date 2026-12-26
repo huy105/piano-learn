@@ -99,6 +99,7 @@ fun PlayerScreen(container: AppContainer, songId: Long, onBack: () -> Unit, onOp
     }
     val ui by vm.ui.collectAsStateWithLifecycle()
     var confirmDeleteAll by remember { mutableStateOf(false) }
+    var showCompare by remember { mutableStateOf(false) }
     val midiState by container.midi.state.collectAsStateWithLifecycle()
     val noteColors = LocalNoteColors.current
     var showTempo by remember { mutableStateOf(false) }
@@ -143,6 +144,7 @@ fun PlayerScreen(container: AppContainer, songId: Long, onBack: () -> Unit, onOp
                     onToggleRecording = vm::toggleRecording,
                     onOpenRecording = vm::openRecording,
                     onDeleteAll = { confirmDeleteAll = true },
+                    onCompare = { showCompare = true },
                 )
                 HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
                 ui.recordingSeconds?.let { RecordingBar(it, ui.recordedNotes) }
@@ -250,10 +252,15 @@ fun PlayerScreen(container: AppContainer, songId: Long, onBack: () -> Unit, onOp
         RecordingDialog(
             recording,
             previous = previous,
+            measureCount = ui.measureCount,
             onShare = { container.recordings.share(activityContext, recording) },
             onDelete = { vm.deleteRecording(recording) },
             onDismiss = { vm.openRecording(null) },
         )
+    }
+    // Mở một bản ghi từ bảng so sánh thì đóng lại sẽ quay về bảng
+    if (showCompare && ui.openRecording == null) {
+        CompareDialog(ui.recordings, onOpen = vm::openRecording, onDismiss = { showCompare = false })
     }
     if (confirmDeleteAll) {
         AlertDialog(
@@ -301,6 +308,7 @@ private fun Controls(
     onToggleRecording: () -> Unit,
     onOpenRecording: (SavedRecording) -> Unit,
     onDeleteAll: () -> Unit,
+    onCompare: () -> Unit,
 ) {
     Row(
         Modifier.fillMaxWidth().padding(start = 12.dp, end = 8.dp, top = 6.dp, bottom = 6.dp),
@@ -356,7 +364,7 @@ private fun Controls(
             }
         }
         Spacer(Modifier.width(4.dp))
-        MoreMenu(ui, onLoop, onChordWindow, onShowMeasureNumbers, onShowFingerings, onOpenRecording, onDeleteAll)
+        MoreMenu(ui, onLoop, onChordWindow, onShowMeasureNumbers, onShowFingerings, onOpenRecording, onDeleteAll, onCompare)
         Spacer(Modifier.width(4.dp))
         RestartMenu(ui, onRestartBeginning, onRestartMeasure)
         RecordButton(recording = ui.recordingSeconds != null, onClick = onToggleRecording)
@@ -382,6 +390,7 @@ private fun MoreMenu(
     onShowFingerings: (Boolean) -> Unit,
     onOpenRecording: (SavedRecording) -> Unit,
     onDeleteAll: () -> Unit,
+    onCompare: () -> Unit,
 ) {
     var open by remember { mutableStateOf(false) }
     val flagged = ui.loop != null || ui.chordWindowMs != ChordTiming.DEFAULT_MS
@@ -437,6 +446,10 @@ private fun MoreMenu(
                 )
             }
             if (ui.recordings.isNotEmpty()) {
+                DropdownMenuItem(
+                    text = { Text("So sánh các bản ghi") },
+                    onClick = { open = false; onCompare() },
+                )
                 DropdownMenuItem(
                     text = { Text("Xoá tất cả bản ghi (${ui.recordings.size})", color = MaterialTheme.colorScheme.error) },
                     onClick = { open = false; onDeleteAll() },
