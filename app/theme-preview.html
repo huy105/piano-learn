@@ -202,11 +202,28 @@
   .recbar .dot { background: var(--note-wrong); animation: pulse 1s infinite; }
   .recbar small { font-weight: 400; color: var(--on-surface-variant); }
   .overlay { position: absolute; inset: 0; z-index: 20; display: grid; place-items: center; background: #0007; padding: 16px; }
+  #recDialog { position: fixed; z-index: 100; }
+  #recDialog .dialog { width: min(1180px, 100%); }
+  .cols { display: grid; grid-template-columns: 1fr 1fr .85fr; gap: 28px; align-items: start; margin-top: 6px; }
+  .cols .stat { font-size: 13px; padding: 3px 0; gap: 10px; }
+  .cols .stat b { text-align: right; }
+  .cols .rows { max-height: 361px; overflow-y: auto; padding-right: 8px; }
+  .cols .rows table { margin: 0; border-collapse: separate; border-spacing: 0; }
+  .cols .rows th, .cols .rows td { height: 20px; padding: 0; line-height: 19px; }
+  .cols .rows th { position: sticky; top: 0; background: var(--surface-container); }
+  .rows.cmp { max-height: 420px; }
+  .rows.cmp table { border-collapse: separate; border-spacing: 0; margin: 0; }
+  .rows.cmp th, .rows.cmp td { padding: 7px 0 7px 10px; white-space: nowrap; }
+  .rows.cmp th { position: sticky; top: 0; background: var(--surface-container); }
+  .rows.cmp th:first-child, .rows.cmp td:first-child { padding-left: 0; }
+  .rows.cmp { overflow: auto; }
+  .dialog .best { color: var(--note-correct); font-weight: 700; }
+  .cols p.sub { margin-top: 10px !important; }
   .dialog { width: min(440px, 100%); max-height: 100%; overflow: auto; background: var(--surface-container);
             border-radius: 24px; padding: 20px 22px; box-shadow: var(--shadow); }
   .dialog h3 { margin: 0 0 2px; font-size: 20px; }
   .dialog table { width: 100%; border-collapse: collapse; font-size: 13px; margin: 6px 0; }
-  .dialog th, .dialog td { text-align: right; padding: 4px 0; border-bottom: 1px solid var(--outline-variant); }
+  .dialog th, .dialog td { text-align: right; padding: 2px 0; border-bottom: 1px solid var(--outline-variant); }
   .dialog th:first-child, .dialog td:first-child { text-align: left; }
   .dialog .actions { display: flex; justify-content: flex-end; gap: 8px; margin-top: 14px; }
   .toast { position: absolute; left: 50%; bottom: 14px; transform: translateX(-50%); z-index: 21; white-space: nowrap;
@@ -405,6 +422,7 @@
     <p class="sub">Khuông đôi: khoá Sol cho tay phải, khoá Fa cho tay trái. Bấm phím trên bàn phím để thử: đúng là xanh, sai là đỏ. Đổi "Trái / Cả hai / Phải" để luyện từng tay; tay không luyện sẽ bị làm mờ. Với hợp âm, phải bấm đủ các nốt thì mới đi tiếp. Mức kiểm tra đánh cùng lúc nằm trong menu ⋯: thử bấm C3 rồi đợi 1 giây mới bấm G3 để xem báo lỗi; trên máy tính có thể bấm nhiều phím cùng lúc bằng cảm ứng.</p>
     <p class="sub"><b>Thanh điều khiển gọn một dòng:</b> Wait/Play · ◀ Ô x/y ▶ · tempo · 🎼/⬇ (khuông nhạc hoặc nốt rơi) · Trái/2 tay/Phải, bên phải là ⋯ (Loop, mức hợp âm, hiển thị số ô nhịp và số ngón tay; có chấm cam khi đang bật Loop hoặc đổi mức hợp âm), ↻ (về đầu ô hoặc đầu bài) và ⏸. Rê chuột lên nút biểu tượng để xem tên.</p>
     <p class="sub">Nút 🎼/⬇ đổi kiểu hiển thị. Ở chế độ <b>Nốt rơi</b>, mỗi nốt là một thanh rơi từ trên xuống, thẳng hàng với phím cần bấm; thanh càng dài thì nốt ngân càng lâu, trên thanh ghi tên nốt. Tay phải màu cam, tay trái màu xanh dương. Ở Wait mode, thanh dừng lại khi chạm vạch sáng trên bàn phím và chờ bạn bấm đúng mới rơi tiếp. Chấm đúng/sai, chọn tay, hợp âm cùng lúc giữ nguyên như khuông nhạc.</p>
+    <p class="sub"><button class="btn btn-filled" id="sampleBtn">Xem hộp tóm tắt mới (bản ghi mẫu)</button> <button class="btn btn-filled" id="sampleLongBtn">Xem mẫu 42 ô (thanh trượt)</button> <button class="btn btn-filled" id="compareBtn">So sánh các bản ghi</button></p>
     <p class="sub"><b>Ghi phần đánh (mới):</b> bấm nút ● để bài quay về đầu ô đang tập và bắt đầu ghi. Bấm ■ hoặc đánh hết bài thì hiện tóm tắt, có nút Chia sẻ và Xoá. Bản ghi cũ nằm trong menu ⋯. Tóm tắt có phần đo nhịp: thử bấm đều tay (mỗi nốt đen một nhịp), rồi cố khựng lại một chỗ. Cần ít nhất 8 khoảng không bấm sai. Đổi tay, chế độ, ô nhịp hoặc mức hợp âm thì bản ghi dừng và được lưu.</p>
     <div class="device">
       <div class="screen" style="position:relative">
@@ -516,6 +534,7 @@
 
 </main>
 
+<script src="../bai-hat/LittleLife/record/preview-data.js"></script>
 <script>
 /* ---------- Theme toggle ---------- */
 const tokens = [
@@ -828,7 +847,12 @@ window.addEventListener("resize", () => { placeBlacks(); drawFall(); });
 const moreBtn = document.getElementById("moreBtn"), moreList = document.getElementById("moreList");
 const restartBtn = document.getElementById("restartBtn"), restartList = document.getElementById("restartList");
 function toggleMenu(list, e){ e.stopPropagation(); const o = !list.classList.contains("open");
-  document.querySelectorAll(".menu.open").forEach(m => m.classList.remove("open")); list.classList.toggle("open", o); }
+  document.querySelectorAll(".menu.open").forEach(m => m.classList.remove("open")); list.classList.toggle("open", o);
+  if (o) {   // menu không dài quá đáy khung màn hình: phần dư thì cuộn
+    const screen = list.closest(".screen");
+    list.style.maxHeight = (screen.getBoundingClientRect().bottom - list.getBoundingClientRect().top - 8) + "px";
+    list.style.overflowY = "auto"; list.scrollTop = 0;
+  } }
 moreBtn.onclick = e => toggleMenu(moreList, e);
 restartBtn.onclick = e => toggleMenu(restartList, e);
 [moreList, restartList].forEach(l => l.onclick = e => e.stopPropagation());
@@ -885,6 +909,7 @@ function recNote(st, ok, late){
 function recStepDone(st){
   if (!rec) return;
   const now = performance.now(), r = recRow(st);
+  rec.starts[measureOf(st)] ??= chordStart;
   r.wait = Math.max(r.wait, now - rec.stepAt); rec.stepAt = now;
   // khoảng từ bước trước: ms cho mỗi phách (st.i = vị trí phách)
   if (rec.prev) rec.gaps.push({ beat: (chordStart - rec.prev.t) / (st.i - rec.prev.i), clean: !rec.dirty, m: measureOf(st) });
@@ -894,7 +919,7 @@ function showRecBar(){ $("recTime").textContent = fmt(recSec()); $("recCount").t
 function startRec(){
   goMeasure(steps[cur] ? measureOf(steps[cur]) : 0);
   const now = performance.now();
-  rec = { t0: now, stepAt: now, count: 0, measures: {}, hand, gaps: [], prev: null, dirty: false, target: +range.value };
+  rec = { t0: now, stepAt: now, count: 0, measures: {}, starts: {}, hand, gaps: [], prev: null, dirty: false, target: +range.value };
   $("recBar").hidden = false; $("recBtn").classList.add("on"); $("recBtn").title = "Dừng ghi";
   showRecBar(); recTimer = setInterval(showRecBar, 500);
 }
@@ -920,7 +945,7 @@ function tempoStats(gaps){
     bpm: Math.round(60000 / med),
     spread: Math.round(median(clean.map(v => Math.abs(v - med) / med)) * 100),
     trend: Math.abs(change) < 5 ? "Giữ ổn định" : change > 0 ? `Nhanh dần (+${change}%)` : `Chậm dần (${change}%)`,
-    stalls: [...new Set(gaps.filter(g => g.beat > med * 1.25).map(g => g.m + 1))],
+    stalls: [...new Set(gaps.filter(g => g.beat > med * 2).map(g => g.m + 1))],
   };
 }
 function tempoHtml(r){
@@ -932,20 +957,126 @@ function tempoHtml(r){
     <div class="stat"><span>Xu hướng</span><b>${t.trend}</b></div>
     <div class="stat"><span>Chỗ khựng</span><b class="${t.stalls.length ? "r" : "g"}">${t.stalls.length ? "Ô " + t.stalls.join(", ") : "Không có"}</b></div>`;
 }
+/* ---------- Hộp tóm tắt: cùng bố cục với RecordingUi.kt trong app ---------- */
+const SAMPLE = window.PREVIEW_DATA?.sample ?? {"name": "Bản ghi minh hoạ", "sec": 40, "prevName": "lượt minh hoạ trước", "correct": 138, "wrong": 1, "weak": [[13, 1, 2900, 1], [6, 0, null, 2]], "prev": {"before": 5, "now": 1, "avgBefore": 2400, "avgNow": 1900, "improved": [13, 4800, 2900], "slowed": null}, "tempo": {"target": 120, "bpm": 95, "spread": 12, "sections": [{"both": false, "m": [1, 2, 3, 4], "bpm": 115, "change": 1}, {"both": true, "m": [5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17], "bpm": 90, "change": -6}], "stalls": [13]}, "slurs": {"ok": 12, "all": 15, "breaks": [[6, "E4", "A4", 120, true], [6, "A4", "C5", 40, true], [13, "A#4", "D5", 60, false]]}, "hands": {"left": 32, "right": 50, "spread": 20, "soft": 0, "softMeasures": []}, "target": 1500, "avg": 1900, "rows": [[1, 1700, 8, 0, 700], [2, 1900, 10, 0, 700], [3, 2100, 6, 0, 700], [4, 2300, 8, 0, 700], [5, 1500, 10, 0, 700], [6, 1700, 6, 0, 700], [7, 1900, 8, 0, 700], [8, 2100, 10, 0, 700], [9, 2300, 6, 0, 700], [10, 1500, 8, 0, 700], [11, 1700, 10, 0, 700], [12, 1900, 6, 0, 700], [13, 3000, 8, 1, 700], [14, 2300, 10, 0, 700], [15, 1500, 6, 0, 700], [16, 1700, 8, 0, 700], [17, null, 10, 0, 700]]};   // số thật nằm ở record/preview-data.js trên máy, không thì dùng số minh hoạ
+const sec1 = ms => (ms / 1000).toFixed(1).replace(".", ",") + " s";
+const ranges = a => a.reduce((r, m) => { const l = r[r.length-1]; l && m === l[1] + 1 ? l[1] = m : r.push([m, m]); return r; }, [])
+  .map(([a, b]) => a === b ? a : `${a}–${b}`).join(", ");
+const line = (label, value, cls = "") => `<div class="stat"><span>${label}</span><b class="${cls}">${value}</b></div>`;
+const head = text => `<p class="sub" style="margin:14px 0 2px"><b>${text}</b></p>`;
+const trendText = c => { const v = Math.round(c); return Math.abs(v) < 5 ? "giữ ổn định" : v > 0 ? `nhanh dần (+${v}%)` : `chậm dần (${v}%)`; };
+function weakHtml(weak){
+  return head("Nên tập") + (weak.length ? weak.map(([m, n, slow, br]) => line(`Ô ${m}`,
+    [n ? `${n} lỗi` : "", slow ? `chậm ${sec1(slow)}` : "", br ? `hở luyến ${br}` : ""].filter(Boolean).join(" · "))).join("")
+    : line("Không có ô nào nổi cộm", ""));
+}
+const slurRows = breaks => {      // gộp theo ô: [ô, từ, đến, ms, pedal che]
+  const by = {};
+  breaks.forEach(([m, , , gap, ped]) => { const x = by[m] ||= { n:0, max:0, heard:0 }; x.n++; x.max = Math.max(x.max, gap); if (!ped) x.heard++; });
+  return Object.entries(by).map(([m, x]) => line(`Ô ${m}: ${x.n} chỗ`, `hở tối đa ${x.max} ms${x.heard ? ` · ${x.heard} nghe bị ngắt` : " (pedal che)"}`)).join("");
+};
+const columns = (a, b, table) => `<div class="cols"><div>${a}</div><div>${b}</div><div>${table}</div></div>`;
+const measureTable = rows => `<div class="rows"><table><tr><th>Ô nhịp</th><th>Thời gian</th><th>Đúng</th><th>Sai</th></tr>
+  ${rows.map(([m, dur, ok, bad]) => `<tr><td>Ô ${m}</td><td>${dur ? sec1(dur) : "–"}</td><td>${ok}</td><td>${bad}</td></tr>`).join("")}</table></div>`;
+function sampleHtml(d){
+  const p = d.prev, t = d.tempo, s = d.slurs, h = d.hands;
+  const change = (c, label) => c ? line(`${label}: ô ${c[0]}`, `${sec1(c[1])} → ${sec1(c[2])}`) : "";
+  return `<h3>Bản ghi</h3>
+    <p class="sub" style="margin:0">${d.name} · Wait · 2 tay · dài ${fmt(d.sec)}</p>` + columns(
+    line("Nốt đúng", d.correct, "g") + line("Bấm sai", d.wrong, "r") + weakHtml(d.weak) +
+    head(`So với lượt trước (${d.prevName})`) +
+    line("Số lỗi", `${p.before} → ${p.now}`) + line("Trung bình mỗi ô", `${sec1(p.avgBefore)} → ${sec1(p.avgNow)}`) +
+    change(p.improved, "Nhanh lên nhiều nhất") + change(p.slowed, "Chậm đi nhiều nhất"),
+    head("Nhịp") +
+    line(`Tempo thực tế (đã chọn ${t.target})`, `${t.bpm} BPM`, "o") + line("Đúng tempo đã chọn", sec1(d.target) + " mỗi ô") +
+    line("Lệch nhịp điển hình", `±${t.spread}%`) +
+    t.sections.map(x => line(`${x.both ? "Hai tay" : "Một tay"} (ô ${ranges(x.m)})`, `${x.bpm} BPM${x.change === null ? "" : ", " + trendText(x.change)}`)).join("") +
+    line("Chỗ khựng", t.stalls.length ? "Ô " + t.stalls.join(", ") : "Không có") +
+    head("Dấu luyến") + line("Ngón nối liền", `${s.ok}/${s.all}`) + slurRows(s.breaks) +
+    head("Hai tay") +
+    line("Lực bấm (1–127)", `trái ${h.left} · phải ${h.right}`) + line("Nốt cùng phách lệch nhau", `${h.spread} ms`) +
+    line("Nốt quá nhẹ (dưới 10)", h.soft ? `${h.soft} nốt, ô ${ranges(h.softMeasures)}` : "Không có"),
+    measureTable(d.rows)) +
+    `<div class="actions"><button class="btn btn-text" data-a="close">Đóng</button><button class="btn btn-filled" data-a="share">⇪ Chia sẻ</button></div>`;
+}
+/* Để thử thanh trượt: ô 18–42 là số giả, lặp lại từ 17 ô thật */
+function showLongSample(){
+  const rows = Array.from({ length: 42 }, (_, i) => [i + 1, SAMPLE.rows[i % 17][1], SAMPLE.rows[i % 17][2], 0]);
+  $("recBody").innerHTML = sampleHtml({ ...SAMPLE, rows, name: "Mẫu 42 ô (ô 18–42 là số giả)" });
+  $("recDialog").hidden = false;
+}
+/* ---------- So sánh các bản ghi ---------- */
+const HISTORY = window.PREVIEW_DATA?.history ?? [{"at": "Lượt 3", "label": "Lượt 3", "mode": "Wait", "hands": "2 tay", "first": 1, "last": 17, "full": true, "errors": 1, "avg": 1900, "bpm": 95, "spread": 12, "stalls": 1, "slur": 80, "slurText": "12/15", "left": 31, "right": 49, "chord": 20}, {"at": "Lượt 2", "label": "Lượt 2", "mode": "Wait", "hands": "2 tay", "first": 1, "last": 17, "full": true, "errors": 5, "avg": 2400, "bpm": 80, "spread": 20, "stalls": 4, "slur": 67, "slurText": "10/15", "left": 31, "right": 49, "chord": 20}, {"at": "Lượt 1", "label": "Lượt 1", "mode": "Wait", "hands": "2 tay", "first": 1, "last": 17, "full": true, "errors": 9, "avg": 3000, "bpm": 70, "spread": 30, "stalls": 7, "slur": null, "slurText": null, "left": 31, "right": 49, "chord": 20}];   // như trên
+let fullOnly = true;
+/* [tiêu đề, khoá để xếp hạng (null: không xếp), "min" hay "max" là tốt, cách hiện] */
+const METRICS = [
+  ["Đoạn", null, null, r => `ô ${r.first}–${r.last}`],
+  ["Lỗi", "errors", "min", r => r.errors],
+  ["Giây/ô", "avg", "min", r => r.avg && sec1(r.avg)],
+  ["BPM", "bpm", "max", r => r.bpm],
+  ["Lệch nhịp", "spread", "min", r => r.spread === null ? null : `±${r.spread}%`],
+  ["Khựng", "stalls", "min", r => r.stalls],
+  ["Luyến liền", "slur", "max", r => r.slurText],
+  ["Lực T / P", null, null, r => r.left === null ? null : `${r.left} / ${r.right}`],
+  ["Lệch 2 tay", "chord", "min", r => r.chord === null ? null : `${r.chord} ms`],
+];
+function compareHtml(){
+  const list = HISTORY.filter(r => !fullOnly || r.full);
+  const best = Object.fromEntries(METRICS.filter(m => m[1]).map(([, k, dir]) => {
+    const v = list.filter(r => r.full && r[k] !== null).map(r => r[k]);   // chỉ xếp hạng lượt cả bài
+    return [k, v.length ? Math[dir](...v) : null];
+  }));
+  return `<h3>So sánh các bản ghi</h3>
+    <p class="sub" style="margin:0 0 6px">Little Life · mới nhất ở trên · <label><input type="checkbox" id="fullOnly" ${fullOnly ? "checked" : ""}> Chỉ lượt đánh cả bài (ô 1–17)</label></p>
+    <div class="rows cmp"><table><tr><th>Bản ghi</th>${METRICS.map(m => `<th>${m[0]}</th>`).join("")}</tr>
+    ${list.map(r => `<tr><td>${r.label} · ${r.mode} · ${r.hands}</td>${METRICS.map(([, k, , show]) => {
+      const value = show(r);
+      return `<td class="${k && r.full && r[k] === best[k] ? "best" : ""}">${value ?? "–"}</td>`;
+    }).join("")}</tr>`).join("")}</table></div>
+    <p class="sub" style="margin:8px 0 0"><b class="best">Màu xanh</b> là tốt nhất trong các lượt cả bài. “–” là bản ghi đó không đo được.</p>
+    <div class="actions"><button class="btn btn-text" data-a="close">Đóng</button></div>`;
+}
+function showCompare(){
+  $("recBody").innerHTML = compareHtml(); $("recDialog").hidden = false;
+  $("fullOnly").onchange = e => { fullOnly = e.target.checked; showCompare(); };
+}
+function showSample(){ $("recBody").innerHTML = sampleHtml(SAMPLE); $("recBody").scrollTop = 0; $("recDialog").hidden = false; }
+/* Thời gian mỗi ô của bản ghi ảo: nốt đầu ô này tới nốt đầu ô ngay sau */
+const durationsOf = r => Object.fromEntries(Object.keys(r.starts).filter(m => r.starts[+m+1]).map(m => [m, r.starts[+m+1] - r.starts[m]]));
+const average = a => a.reduce((x, y) => x + y, 0) / a.length;
+function extraHtml(r){
+  const dur = durationsOf(r), values = Object.values(dur), med = values.length ? median(values) : 0;
+  const weak = Object.entries(r.measures).map(([m, v]) => {
+    const slow = dur[m] > med * 1.25 ? dur[m] : null;
+    return { score: v.wrong + (slow ? (slow / med - 1) * 4 : 0), row: [+m+1, v.wrong, slow, 0] };
+  }).filter(w => w.score >= 1).sort((a, b) => b.score - a.score).slice(0, 3).map(w => w.row);
+  const before = recordings[recordings.indexOf(r) + 1];
+  let progress = "";
+  if (before) {
+    const old = durationsOf(before), played = Object.keys(r.measures).filter(m => m in before.measures);
+    const bad = x => played.reduce((a, m) => a + x.measures[m].wrong, 0);
+    const common = Object.keys(dur).filter(m => m in old);
+    progress = head("So với lượt trước") + line(`Số lỗi (ô ${ranges(played.map(m => +m+1))})`, `${bad(before)} → ${bad(r)}`) +
+      (common.length ? line("Trung bình mỗi ô", `${sec1(average(common.map(m => old[m])))} → ${sec1(average(common.map(m => dur[m])))}`) : "");
+  }
+  return weakHtml(weak) + progress;
+}
+
 function showRec(r){
   const rows = Object.entries(r.measures);
   const sum = k => rows.reduce((a, [, v]) => a + v[k], 0);
   const label = { both:"2 tay", left:"tay trái", right:"tay phải" }[r.hand];
+  const last = Math.max(...rows.map(([m]) => +m)), dur = durationsOf(r);
+  const stopped = last < N_MEASURES - 1 ? ` · <b>dừng ở ô ${last+1}</b>` : "";
   $("recBody").innerHTML = `<h3>Đã lưu bản ghi</h3>
-    <p class="sub" style="margin:0 0 8px">${r.name} · Wait mode · ${label} · dài ${fmt(r.sec)}</p>
-    <div class="stat"><span>Nốt đúng</span><b class="g">${sum("ok")}</b></div>
-    <div class="stat"><span>Bấm sai</span><b class="r">${sum("wrong")}</b></div>
-    <div class="stat"><span style="padding-left:14px">trong đó hợp âm chưa cùng lúc</span><b class="r">${sum("late")}</b></div>
-    ${tempoHtml(r)}
-    <table><tr><th>Ô nhịp</th><th>Đúng</th><th>Sai</th><th>Chờ lâu nhất</th></tr>
-      ${rows.map(([m, v]) => `<tr><td>Ô ${+m+1}</td><td>${v.ok}</td><td>${v.wrong}</td><td>${v.wait ? (v.wait/1000).toFixed(1) + " s" : "–"}</td></tr>`).join("")}</table>
-    <p class="sub" style="margin:8px 0 0">Bàn phím ảo không đo được lực bấm. Độ lệch sớm, muộn chỉ có khi ghi ở Play mode.</p>
-    <div class="actions">
+    <p class="sub" style="margin:0">${r.name} · Wait mode · ${label} · dài ${fmt(r.sec)}${stopped}</p>` + columns(
+    line("Nốt đúng", sum("ok"), "g") + line("Bấm sai", sum("wrong"), "r") +
+    line("trong đó hợp âm chưa cùng lúc", sum("late"), "r") + extraHtml(r),
+    tempoHtml(r) +
+    (Object.keys(dur).length ? line("Trung bình mỗi ô", sec1(average(Object.values(dur)))) : "") +
+    `<p class="sub" style="margin:8px 0 0">Bàn phím ảo không đo được lực bấm, pedal và dấu luyến.</p>`,
+    measureTable(rows.map(([m, v]) => [+m+1, dur[m], v.ok, v.wrong]))) +
+    `<div class="actions">
       <button class="btn btn-text" data-a="del">Xoá</button>
       <button class="btn btn-text" data-a="close">Đóng</button>
       <button class="btn btn-filled" data-a="share">⇪ Chia sẻ</button>
@@ -956,6 +1087,15 @@ function renderRecList(){
   $("recList").innerHTML = recordings.length
     ? recordings.slice(0, 3).map((r, i) => `<div class="rec-item"><span>${r.name}</span><button data-open="${i}">Xem</button></div>`).join("")
     : `<div class="rec-item" style="opacity:.6">Chưa có bản ghi</div>`;
+  $("recList").innerHTML += `<div class="rec-item"><span>${SAMPLE.name}</span><button data-sample>Xem</button></div>`;
+  $("recList").innerHTML += `<div class="rec-item"><span>So sánh các bản ghi</span><button data-compare>Mở</button></div>`;
+  if (recordings.length) $("recList").innerHTML += `<div class="rec-item"><button data-clear style="color:var(--note-wrong)">Xoá tất cả bản ghi (${recordings.length})</button></div>`;
+}
+function askClear(){
+  $("recBody").innerHTML = `<h3>Xoá tất cả bản ghi?</h3>
+    <p class="sub">${recordings.length} bản ghi của bài này sẽ bị xoá và không lấy lại được. File đã chia sẻ ra ngoài vẫn còn.</p>
+    <div class="actions"><button class="btn btn-text" data-a="close">Huỷ</button><button class="btn btn-text" data-a="clear" style="color:var(--note-wrong)">Xoá tất cả</button></div>`;
+  $("recDialog").hidden = false;
 }
 let toastTimer;
 function toast(text){
@@ -963,15 +1103,25 @@ function toast(text){
   clearTimeout(toastTimer); toastTimer = setTimeout(() => $("toast").hidden = true, 2600);
 }
 $("recBtn").onclick = () => rec ? stopRec() : startRec();
-$("recList").onclick = e => { const i = e.target.dataset.open; if (i !== undefined) { moreList.classList.remove("open"); showRec(recordings[i]); } };
+$("recList").onclick = e => {
+  const d = e.target.dataset;
+  if (d.open === undefined && d.sample === undefined && d.clear === undefined && d.compare === undefined) return;
+  moreList.classList.remove("open");
+  d.compare !== undefined ? showCompare() : d.sample !== undefined ? showSample() : d.clear !== undefined ? askClear() : showRec(recordings[d.open]);
+};
 $("recBody").onclick = e => {
   const a = e.target.dataset.a; if (!a) return;
   if (a === "share") toast("Trong app: mở bảng Chia sẻ của Android (Drive, Claude…) với file .json");
   if (a === "del") { recordings.splice(recordings.indexOf(lastRec), 1); renderRecList(); }
+  if (a === "clear") { recordings.length = 0; renderRecList(); }
   if (a !== "share") $("recDialog").hidden = true;
 };
 document.querySelectorAll(".controls .seg.toggle:first-child button").forEach(b => b.addEventListener("click", stopRec));
 renderRecList();
+$("sampleBtn").onclick = () => { showSample(); $("recDialog").scrollIntoView({ block: "center" }); };
+$("sampleLongBtn").onclick = showLongSample;
+$("compareBtn").onclick = showCompare;
+if (location.hash === "#demo") setTimeout(() => $("sampleBtn").click(), 300);
 
 renderPalette();
 setBpm(90);
