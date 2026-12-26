@@ -82,9 +82,13 @@ App Android học piano (bản 0.2.12, Android 8.0 trở lên). Tài liệu này
 | Tempo thực tế, độ đều, nhanh hay chậm dần, chỗ khựng | Wait |
 | Khoảng cách giữa các nốt của hợp âm | Cả hai |
 | Lực bấm, pedal | Đàn thật |
+| Thời gian đánh mỗi ô và trung bình | Wait |
+| Ô nên tập (nhiều lỗi, chậm, hở luyến) | Cả hai |
+| So với lượt trước cùng chế độ và cùng tay | Cả hai |
 | Dấu luyến: ngón có nối liền không, chỗ hở có được pedal che không | Đàn thật, file MusicXML |
 
-- Hộp tóm tắt chỉ hiện phần chính (đúng, sai, nhịp, bảng theo ô). Giữ nốt, lực bấm, pedal và số liệu theo tay nằm trong file.
+- Hộp tóm tắt hiện ô nên tập, so với lượt trước, đúng sai, nhịp, dấu luyến, lực bấm và độ lệch giữa hai tay, nốt quá nhẹ, giữ nốt và bảng theo ô. Pedal và số đếm theo tay chỉ nằm trong file.
+- Menu ⋯ có mục xoá tất cả bản ghi của bài đang mở (có hỏi lại).
 - Đo nhịp ở Wait mode cần ít nhất 8 khoảng không bấm sai. Mất gấp đôi thời gian so với tempo đang đánh mới tính là khựng.
 - Dấu luyến: nhả nốt trước sớm hơn nốt sau quá 30 ms là hở. Giữ chồng nốt không bị tính lỗi; hai nốt kế nhau trùng cao độ không được chấm.
 - Tempo được tách theo ô một tay và ô ghép hai tay. Một ô lẻ nằm giữa hai ô hai tay (tay kia đang giữ nốt) tính là hai tay.

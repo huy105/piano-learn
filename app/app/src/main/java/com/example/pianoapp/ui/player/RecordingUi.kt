@@ -22,6 +22,10 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
+import com.example.pianoapp.analysis.MeasureDurations
+import com.example.pianoapp.analysis.MeasureSummary
+import com.example.pianoapp.analysis.PlayedAt
+import com.example.pianoapp.analysis.PracticeInsights
 import com.example.pianoapp.data.SavedRecording
 import com.example.pianoapp.ui.theme.LocalNoteColors
 import org.json.JSONObject
@@ -55,7 +59,13 @@ fun RecordingBar(seconds: Long, noteCount: Int) {
 
 /** Tóm tắt một bản ghi, đọc từ chính file báo cáo nên bản ghi cũ xem lại được y hệt. */
 @Composable
-fun RecordingDialog(recording: SavedRecording, onShare: () -> Unit, onDelete: () -> Unit, onDismiss: () -> Unit) {
+fun RecordingDialog(
+    recording: SavedRecording,
+    previous: SavedRecording?,
+    onShare: () -> Unit,
+    onDelete: () -> Unit,
+    onDismiss: () -> Unit,
+) {
     val report = recording.report
     val session = report.getJSONObject("session")
     val summary = report.getJSONObject("summary")
@@ -77,11 +87,15 @@ fun RecordingDialog(recording: SavedRecording, onShare: () -> Unit, onDelete: ()
                 if (play) Line("Trượt", "${summary.getInt("missed")}", colors.wrong)
                 if (summary.getInt("lateChord") > 0) Line("Hợp âm chưa cùng lúc", "${summary.getInt("lateChord")}", colors.wrong)
 
+                WeakMeasures(report, play)
+                if (previous != null) Progress(previous, report, play)
+
                 Text("Nhịp", Modifier.padding(top = 10.dp), fontWeight = FontWeight.Bold)
                 if (play) PlayTiming(summary.optJSONObject("offsets"))
                 else WaitTiming(summary.optJSONObject("waitTempo"), session.getInt("bpm"))
 
                 summary.optJSONObject("slurs")?.let { Slurs(it) }
+                Hands(report, summary)
 
                 MeasureTable(report, play)
                 if (session.getString("input") == "virtual") {
@@ -180,18 +194,125 @@ private fun measureRanges(sorted: List<Int>): String {
 private fun MeasureTable(report: JSONObject, play: Boolean) {
     val rows = report.getJSONArray("byMeasure")
     if (rows.length() == 0) return
+    // Tính từ danh sách nốt nên bản ghi cũ cũng có
+    val durations = if (play) emptyMap() else measureDurations(report)
     Column(Modifier.padding(top = 10.dp)) {
-        TableRow(listOf("Ô nhịp", "Đúng", "Sai", if (play) "Trượt" else "Chờ lâu nhất"), bold = true)
+        if (durations.isNotEmpty()) {
+            Line("Trung bình mỗi ô", seconds(durations.values.average()))
+            targetMeasureMs(report)?.let { Line("Đúng tempo đã chọn", "${seconds(it)} mỗi ô") }
+        }
+        val time = if (play) emptyList() else listOf("Thời gian")
+        TableRow(listOf("Ô nhịp") + time + listOf("Đúng", "Sai", if (play) "Trượt" else "Chờ lâu nhất"), bold = true)
         for (i in 0 until rows.length()) {
             val m = rows.getJSONObject(i)
             val last = when {
                 play -> "${m.getInt("missed")}"
                 m.isNull("longestWaitMs") -> "–"
-                else -> "%.1f s".format(m.getDouble("longestWaitMs") / 1000)
+                else -> seconds(m.getDouble("longestWaitMs"))
             }
-            TableRow(listOf("Ô ${m.getInt("measure")}", "${m.getInt("correct")}", "${m.getInt("wrong")}", last))
+            val measure = m.getInt("measure")
+            val duration = if (play) emptyList() else listOf(durations[measure]?.let(::seconds) ?: "–")
+            TableRow(listOf("Ô $measure") + duration + listOf("${m.getInt("correct")}", "${m.getInt("wrong")}", last))
         }
     }
+}
+
+/** Hai bản ghi so được với nhau khi cùng chế độ và cùng tay. */
+fun comparable(a: SavedRecording, b: SavedRecording): Boolean {
+    val x = a.report.getJSONObject("session")
+    val y = b.report.getJSONObject("session")
+    return x.getString("mode") == y.getString("mode") && x.getString("hands") == y.getString("hands")
+}
+
+/** Thời gian một ô nếu đánh đúng tempo đã chọn; bản ghi cũ không có số phách nên là `null`. */
+private fun targetMeasureMs(report: JSONObject): Double? {
+    val session = report.getJSONObject("session")
+    val beats = session.optDouble("beatsPerMeasure", 0.0)
+    return if (beats > 0) beats * 60_000 / session.getInt("bpm") else null
+}
+
+@Composable
+private fun WeakMeasures(report: JSONObject, play: Boolean) {
+    val durations = if (play) emptyMap() else measureDurations(report)
+    val breaks = report.getJSONObject("summary").optJSONObject("slurs")?.getJSONArray("breaks")
+    val breakCounts = (0 until (breaks?.length() ?: 0)).groupingBy { breaks!!.getJSONObject(it).getInt("measure") }.eachCount()
+    val rows = report.getJSONArray("byMeasure")
+    val weak = PracticeInsights.weakMeasures(
+        (0 until rows.length()).map { rows.getJSONObject(it) }.map {
+            val measure = it.getInt("measure")
+            MeasureSummary(
+                measure,
+                it.getInt("wrong") + it.getInt("missed") + it.getInt("lateChord"),
+                breakCounts[measure] ?: 0,
+                durations[measure],
+            )
+        },
+    )
+    Text("Nên tập", Modifier.padding(top = 10.dp), fontWeight = FontWeight.Bold)
+    if (weak.isEmpty()) {
+        Line("Không có ô nào nổi cộm", "")
+        return
+    }
+    weak.forEach { w ->
+        val reasons = listOfNotNull(
+            w.mistakes.takeIf { it > 0 }?.let { "$it lỗi" },
+            w.slowDurationMs?.let { "chậm ${seconds(it)}" },
+            w.slurBreaks.takeIf { it > 0 }?.let { "hở luyến $it" },
+        )
+        Line("Ô ${w.measure}", reasons.joinToString(" · "))
+    }
+}
+
+@Composable
+private fun Progress(previous: SavedRecording, report: JSONObject, play: Boolean) {
+    val before = previous.report.getJSONObject("summary")
+    val now = report.getJSONObject("summary")
+    Text("So với lượt trước (${recordingLabel(previous)})", Modifier.padding(top = 10.dp), fontWeight = FontWeight.Bold)
+    fun mistakes(s: JSONObject) = s.getInt("wrong") + s.getInt("missed") + s.getInt("lateChord")
+    Line("Số lỗi", "${mistakes(before)} → ${mistakes(now)}")
+    if (play) return
+    val change = PracticeInsights.compare(measureDurations(previous.report), measureDurations(report)) ?: return
+    Line("Trung bình mỗi ô", "${seconds(change.previousAverageMs)} → ${seconds(change.currentAverageMs)}")
+    change.mostImproved?.let { Line("Nhanh lên nhiều nhất: ô ${it.measure}", "${seconds(it.previousMs)} → ${seconds(it.currentMs)}") }
+    change.mostSlowed?.let { Line("Chậm đi nhiều nhất: ô ${it.measure}", "${seconds(it.previousMs)} → ${seconds(it.currentMs)}") }
+}
+
+/** Lực hai tay, độ lệch giữa các nốt cùng lúc, nốt quá nhẹ và (Play mode) giữ nốt. */
+@Composable
+private fun Hands(report: JSONObject, summary: JSONObject) {
+    val velocity = summary.optJSONObject("velocity")
+    val chords = summary.optJSONObject("chordSpread")
+    val hold = summary.optJSONObject("holdRatio")
+    val notes = report.getJSONArray("notes")
+    val soft = (0 until notes.length()).map { notes.getJSONObject(it) }
+        .filter { it.getString("result") == "CORRECT" && it.has("velocity") && it.getInt("velocity") < SOFT_VELOCITY }
+    if (velocity == null && chords == null && hold == null) return
+
+    Text("Hai tay", Modifier.padding(top = 10.dp), fontWeight = FontWeight.Bold)
+    fun perHand(values: JSONObject, format: (JSONObject) -> String) = listOf("LEFT" to "trái", "RIGHT" to "phải")
+        .mapNotNull { (key, name) -> values.optJSONObject(key)?.let { "$name ${format(it)}" } }
+        .joinToString(" · ")
+    velocity?.let { v -> Line("Lực bấm (1–127)", perHand(v) { "${it.getDouble("mean").roundToInt()}" }) }
+    chords?.let { Line("Nốt cùng phách lệch nhau", "${it.getDouble("medianMs").roundToInt()} ms") }
+    hold?.let { h -> Line("Giữ nốt so với bản nhạc", perHand(h) { "${(it.getDouble("median") * 100).roundToInt()}%" }) }
+    if (velocity != null) {
+        val where = soft.map { it.getInt("measure") }.distinct().sorted()
+        Line("Nốt quá nhẹ (dưới $SOFT_VELOCITY)", if (soft.isEmpty()) "Không có" else "${soft.size}, ô ${measureRanges(where)}")
+    }
+}
+
+private const val SOFT_VELOCITY = 10
+
+private fun seconds(ms: Double) = "%.1f s".format(ms / 1000)
+
+/** Ô (tính từ 1) → thời gian đánh ô đó, ms. */
+private fun measureDurations(report: JSONObject): Map<Int, Double> {
+    val notes = report.getJSONArray("notes")
+    return MeasureDurations.of(
+        (0 until notes.length()).map { notes.getJSONObject(it) }
+            .filter { it.getString("result") == "CORRECT" }
+            .map { PlayedAt(it.optInt("pass"), it.getInt("measure"), it.getDouble("tMs")) },
+    )
 }
 
 @Composable
@@ -200,7 +321,7 @@ private fun TableRow(cells: List<String>, bold: Boolean = false) {
         cells.forEachIndexed { i, cell ->
             Text(
                 cell,
-                Modifier.weight(if (i == 3) 1.6f else 1f),
+                Modifier.weight(if (i == cells.lastIndex) 1.6f else 1f),
                 style = MaterialTheme.typography.bodySmall,
                 fontWeight = if (bold) FontWeight.Bold else null,
                 textAlign = if (i == 0) TextAlign.Start else TextAlign.End,

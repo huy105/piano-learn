@@ -26,6 +26,8 @@ data class SessionInfo(
     val chordWindowMs: Int,
     /** Giờ địa phương, dạng `2026-01-31T20:15:00` */
     val startedAt: String,
+    /** Số phách nốt đen của một ô, để tính thời gian một ô theo tempo đã chọn. */
+    val beatsPerMeasure: Double? = null,
 )
 
 /** File báo cáo của một bản ghi, tự giải thích để dán vào AI nào cũng nhận xét được. */
@@ -40,6 +42,7 @@ object ReportJson {
         offsetMs (Play mode): âm là sớm, dương là muộn. Play mode chỉ chấm đúng trong ±200 ms; nốt WRONG có nearestOffsetMs là bấm lệch nhịp nếu số này nhỏ (dưới khoảng 500 ms), ngược lại là bấm nhầm phím.
         waitTempo (Wait mode, app chờ người chơi nên không có đồng hồ): bpm là tempo thực tế, spreadPercent là độ lệch điển hình giữa các phách, changePercent dương là nhanh dần (null là chưa đủ dữ liệu), stalls là chỗ mất gấp đôi thời gian trở lên. sections tách tempo theo ô một tay (ONE) và ô ghép hai tay (BOTH): hãy so tempo trong từng nhóm, đừng coi việc chậm hơn ở ô hai tay là đuối dần. Đánh chậm mà đều không phải lỗi.
         slurs (chỉ đàn thật): transitions là số lần chuyển nốt trong dấu luyến đã chấm, fingerConnected là số lần ngón tay nối liền, breaks là các chỗ nhả nốt trước rồi mới bấm nốt sau (gapMs). coveredByPedal true nghĩa là tai vẫn nghe liền nhờ pedal, vẫn nên sửa ngón. Giữ chồng nốt không bị tính lỗi.
+        byMeasure.durationMs (Wait mode): thời gian đánh cả ô, tới nốt đầu của ô sau; ô cuối không đo được. longestWaitMs là quãng lâu nhất giữa hai bước trong ô, gồm cả thời gian ngân đúng của nốt.
         holdRatio: thời gian giữ nốt chia cho thời gian theo bản nhạc. velocity: lực bấm 1-127.
         Kết nối Bluetooth có độ trễ, nên đừng kết luận là bấm muộn chỉ từ một độ lệch nhỏ và đều ở mọi nốt.
     """.trimIndent()
@@ -63,7 +66,7 @@ object ReportJson {
                 "guide" to GUIDE,
                 "session" to session(session, recording),
                 "summary" to summary(judgements, report),
-                "byMeasure" to byMeasure(report, timings),
+                "byMeasure" to byMeasure(report, timings, durations(session, judgements)),
                 "notes" to notes(judgements, recording),
                 "pedal" to pedals(recording),
             ),
@@ -83,6 +86,7 @@ object ReportJson {
         "chordWindowMs" to s.chordWindowMs,
         "input" to inputType(recording),
         "startedAt" to s.startedAt,
+        "beatsPerMeasure" to s.beatsPerMeasure,
         "durationMs" to recording.endMs - recording.startMs,
     )
 
@@ -155,7 +159,14 @@ object ReportJson {
     private fun <T> perHand(values: Map<Hand, T>, map: (T) -> Any) =
         values.toSortedMap().entries.associate { it.key.name to map(it.value) }
 
-    private fun byMeasure(report: PracticeReport, timings: List<StepTiming>): List<Any> {
+    /** Play mode chạy theo đồng hồ nên thời gian mỗi ô không nói lên điều gì. */
+    private fun durations(session: SessionInfo, log: List<Judgement>): Map<Int, Double> =
+        if (session.mode == PracticeMode.PLAY) emptyMap()
+        else MeasureDurations.of(
+            log.filter { it.result == JudgementResult.CORRECT }.map { PlayedAt(it.pass, it.measureIndex, it.timeMs) },
+        )
+
+    private fun byMeasure(report: PracticeReport, timings: List<StepTiming>, durations: Map<Int, Double>): List<Any> {
         val waits = timings.filter { it.waitMs != null }.groupBy { it.measureIndex }
         return report.byMeasure.map { m ->
             linkedMapOf(
@@ -164,6 +175,7 @@ object ReportJson {
                 "wrong" to m.wrong,
                 "missed" to m.missed,
                 "lateChord" to m.lateChord,
+                "durationMs" to durations[m.measureIndex],
                 "longestWaitMs" to waits[m.measureIndex]?.maxOf { it.waitMs!! },
             )
         }

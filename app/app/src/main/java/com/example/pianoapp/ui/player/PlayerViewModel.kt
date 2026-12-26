@@ -340,6 +340,7 @@ class PlayerViewModel(
             fromMeasure = if (state.loop == null) state.fromMeasure else 0,
             chordWindowMs = state.chordWindowMs,
             startedAt = SimpleDateFormat("yyyy-MM-dd'T'HH:mm:ss", Locale.US).format(Date()),
+            beatsPerMeasure = sc.timeSignature.quarterBeatsPerMeasure,
         )
         val started = nowMs()
         recorder = Recorder(started)
@@ -391,6 +392,12 @@ class PlayerViewModel(
     fun deleteRecording(recording: SavedRecording) {
         recordingStore.delete(recording)
         _ui.update { it.copy(recordings = it.recordings - recording, openRecording = null) }
+    }
+
+    /** Xoá mọi bản ghi của bài đang mở (bài khác giữ nguyên). */
+    fun deleteAllRecordings() {
+        _ui.value.recordings.forEach(recordingStore::delete)
+        _ui.update { it.copy(recordings = emptyList(), openRecording = null) }
     }
 
     fun dismissRecordingMessage() = _ui.update { it.copy(recordingMessage = null) }

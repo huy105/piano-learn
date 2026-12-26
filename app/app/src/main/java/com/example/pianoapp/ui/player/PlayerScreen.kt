@@ -34,6 +34,8 @@ import androidx.compose.material.icons.filled.VerticalAlignBottom
 import androidx.compose.material3.Badge
 import androidx.compose.material3.BadgedBox
 import androidx.compose.material3.Checkbox
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.TextButton
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.CircularProgressIndicator
@@ -96,6 +98,7 @@ fun PlayerScreen(container: AppContainer, songId: Long, onBack: () -> Unit, onOp
         PlayerViewModel(songId, container.repository, container.midi, container.settings, container.recordings, container.appScope)
     }
     val ui by vm.ui.collectAsStateWithLifecycle()
+    var confirmDeleteAll by remember { mutableStateOf(false) }
     val midiState by container.midi.state.collectAsStateWithLifecycle()
     val noteColors = LocalNoteColors.current
     var showTempo by remember { mutableStateOf(false) }
@@ -139,6 +142,7 @@ fun PlayerScreen(container: AppContainer, songId: Long, onBack: () -> Unit, onOp
                     onNextMeasure = vm::nextMeasure,
                     onToggleRecording = vm::toggleRecording,
                     onOpenRecording = vm::openRecording,
+                    onDeleteAll = { confirmDeleteAll = true },
                 )
                 HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
                 ui.recordingSeconds?.let { RecordingBar(it, ui.recordedNotes) }
@@ -241,11 +245,27 @@ fun PlayerScreen(container: AppContainer, songId: Long, onBack: () -> Unit, onOp
     // Hết bài khi đang ghi: xem tổng kết trước, đóng lại thì tới bản ghi
     val activityContext = LocalContext.current
     ui.openRecording?.takeIf { ui.result == null }?.let { recording ->
+        // Lượt liền trước cùng chế độ và cùng tay, để so tiến bộ
+        val previous = ui.recordings.dropWhile { it !== recording }.drop(1).firstOrNull { comparable(it, recording) }
         RecordingDialog(
             recording,
+            previous = previous,
             onShare = { container.recordings.share(activityContext, recording) },
             onDelete = { vm.deleteRecording(recording) },
             onDismiss = { vm.openRecording(null) },
+        )
+    }
+    if (confirmDeleteAll) {
+        AlertDialog(
+            onDismissRequest = { confirmDeleteAll = false },
+            title = { Text("Xoá tất cả bản ghi?") },
+            text = { Text("${ui.recordings.size} bản ghi của bài này sẽ bị xoá và không lấy lại được. File đã chia sẻ ra ngoài vẫn còn.") },
+            confirmButton = {
+                TextButton(onClick = { confirmDeleteAll = false; vm.deleteAllRecordings() }) {
+                    Text("Xoá tất cả", color = MaterialTheme.colorScheme.error)
+                }
+            },
+            dismissButton = { TextButton(onClick = { confirmDeleteAll = false }) { Text("Huỷ") } },
         )
     }
     ui.recordingMessage?.let { message ->
@@ -280,6 +300,7 @@ private fun Controls(
     onNextMeasure: () -> Unit,
     onToggleRecording: () -> Unit,
     onOpenRecording: (SavedRecording) -> Unit,
+    onDeleteAll: () -> Unit,
 ) {
     Row(
         Modifier.fillMaxWidth().padding(start = 12.dp, end = 8.dp, top = 6.dp, bottom = 6.dp),
@@ -335,7 +356,7 @@ private fun Controls(
             }
         }
         Spacer(Modifier.width(4.dp))
-        MoreMenu(ui, onLoop, onChordWindow, onShowMeasureNumbers, onShowFingerings, onOpenRecording)
+        MoreMenu(ui, onLoop, onChordWindow, onShowMeasureNumbers, onShowFingerings, onOpenRecording, onDeleteAll)
         Spacer(Modifier.width(4.dp))
         RestartMenu(ui, onRestartBeginning, onRestartMeasure)
         RecordButton(recording = ui.recordingSeconds != null, onClick = onToggleRecording)
@@ -360,6 +381,7 @@ private fun MoreMenu(
     onShowMeasureNumbers: (Boolean) -> Unit,
     onShowFingerings: (Boolean) -> Unit,
     onOpenRecording: (SavedRecording) -> Unit,
+    onDeleteAll: () -> Unit,
 ) {
     var open by remember { mutableStateOf(false) }
     val flagged = ui.loop != null || ui.chordWindowMs != ChordTiming.DEFAULT_MS
@@ -412,6 +434,12 @@ private fun MoreMenu(
                 DropdownMenuItem(
                     text = { Text(recordingLabel(recording)) },
                     onClick = { open = false; onOpenRecording(recording) },
+                )
+            }
+            if (ui.recordings.isNotEmpty()) {
+                DropdownMenuItem(
+                    text = { Text("Xoá tất cả bản ghi (${ui.recordings.size})", color = MaterialTheme.colorScheme.error) },
+                    onClick = { open = false; onDeleteAll() },
                 )
             }
         }
